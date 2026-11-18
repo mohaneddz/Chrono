@@ -133,6 +133,8 @@ export async function ensureRuntimeFiles(): Promise<void> {
       ].map(([source, target]) => copyIfChanged(path.join(assets, source), path.join(paths.bin(), target))),
     );
   }
+  // Files from earlier versions that nothing reads any more.
+  await Promise.all(["chronoctl.ps1", "plan.json"].map((name) => fs.rm(path.join(paths.bin(), name), { force: true })));
   preparedFor = root;
 }
 
