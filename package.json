@@ -5,9 +5,23 @@
   "description": "All-in-one time utility: natural language timers, reminders, stopwatch, time zones, date math and conversions. Fully local.",
   "icon": "icon.png",
   "author": "mohaned",
-  "platforms": ["Windows"],
-  "categories": ["Productivity"],
-  "keywords": ["timer", "reminder", "stopwatch", "countdown", "time zone", "clock", "pomodoro", "date", "convert"],
+  "platforms": [
+    "Windows"
+  ],
+  "categories": [
+    "Productivity"
+  ],
+  "keywords": [
+    "timer",
+    "reminder",
+    "stopwatch",
+    "countdown",
+    "time zone",
+    "clock",
+    "pomodoro",
+    "date",
+    "convert"
+  ],
   "license": "MIT",
   "commands": [
     {
@@ -16,7 +30,13 @@
       "subtitle": "Time",
       "description": "Type anything: timer 30 min, remind me in 2 hours, 5pm in Tokyo, 90 min to hours, 3 days from now.",
       "mode": "view",
-      "keywords": ["timer", "remind", "convert", "time zone", "date"],
+      "keywords": [
+        "timer",
+        "remind",
+        "convert",
+        "time zone",
+        "date"
+      ],
       "arguments": [
         {
           "name": "query",
@@ -32,7 +52,11 @@
       "subtitle": "Chrono",
       "description": "See, pause, resume, extend or cancel every running timer.",
       "mode": "view",
-      "keywords": ["timers", "countdown", "pause"]
+      "keywords": [
+        "timers",
+        "countdown",
+        "pause"
+      ]
     },
     {
       "name": "upcomingReminders",
@@ -40,7 +64,11 @@
       "subtitle": "Chrono",
       "description": "See, snooze, edit or cancel your scheduled reminders.",
       "mode": "view",
-      "keywords": ["reminders", "alerts", "schedule"]
+      "keywords": [
+        "reminders",
+        "alerts",
+        "schedule"
+      ]
     },
     {
       "name": "stopwatch",
@@ -48,7 +76,10 @@
       "subtitle": "Chrono",
       "description": "Start stopwatches, record laps, pause and resume.",
       "mode": "view",
-      "keywords": ["laps", "split"],
+      "keywords": [
+        "laps",
+        "split"
+      ],
       "arguments": [
         {
           "name": "label",
@@ -64,7 +95,11 @@
       "subtitle": "Chrono",
       "description": "Live clocks for the cities you care about, with offsets from your local time.",
       "mode": "view",
-      "keywords": ["time zone", "cities", "clock"]
+      "keywords": [
+        "time zone",
+        "cities",
+        "clock"
+      ]
     },
     {
       "name": "countdowns",
@@ -72,7 +107,11 @@
       "subtitle": "Chrono",
       "description": "Saved countdowns to dates and events, with an optional alert when they arrive.",
       "mode": "view",
-      "keywords": ["days until", "event", "deadline"]
+      "keywords": [
+        "days until",
+        "event",
+        "deadline"
+      ]
     },
     {
       "name": "startTimer",
@@ -128,10 +167,22 @@
       "description": "How Windows alerts you when a timer or reminder is due.",
       "default": "persistent",
       "data": [
-        { "title": "Stay on screen until dismissed", "value": "persistent" },
-        { "title": "Looping alarm sound until dismissed", "value": "alarm" },
-        { "title": "Standard notification", "value": "standard" },
-        { "title": "Silent", "value": "silent" }
+        {
+          "title": "Stay on screen until dismissed",
+          "value": "persistent"
+        },
+        {
+          "title": "Looping alarm sound until dismissed",
+          "value": "alarm"
+        },
+        {
+          "title": "Standard notification",
+          "value": "standard"
+        },
+        {
+          "title": "Silent",
+          "value": "silent"
+        }
       ]
     },
     {
@@ -142,9 +193,18 @@
       "description": "Clock style used in results and clocks.",
       "default": "system",
       "data": [
-        { "title": "Match system", "value": "system" },
-        { "title": "12 hour", "value": "12" },
-        { "title": "24 hour", "value": "24" }
+        {
+          "title": "Match system",
+          "value": "system"
+        },
+        {
+          "title": "12 hour",
+          "value": "12"
+        },
+        {
+          "title": "24 hour",
+          "value": "24"
+        }
       ]
     },
     {
@@ -174,8 +234,10 @@
     "@resvg/resvg-js": "^2.6.2",
     "@types/node": "^22.19.0",
     "@types/react": "^19.3.0",
+    "@types/react-test-renderer": "^19.3.1",
     "eslint": "^9.39.0",
     "prettier": "^3.10.1",
+    "react-test-renderer": "^19.3.1",
     "tsx": "^4.20.0",
     "typescript": "^5.9.3",
     "vitest": "^3.2.0"
