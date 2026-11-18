@@ -115,7 +115,7 @@ async function copyIfChanged(from: string, to: string): Promise<void> {
 
 let preparedFor = "";
 
-/** Copies the PowerShell scripts and icon next to the data so scheduled tasks never depend on the extension install path. */
+/** Copies the toast script and icon next to the data so scheduled tasks never depend on the extension install path. */
 export async function ensureRuntimeFiles(): Promise<void> {
   const root = getRoot();
   if (preparedFor === root) return;
@@ -129,7 +129,6 @@ export async function ensureRuntimeFiles(): Promise<void> {
     await Promise.all(
       [
         ["fire.ps1", "fire.ps1"],
-        ["chronoctl.ps1", "chronoctl.ps1"],
         ["toast.png", "icon.png"],
       ].map(([source, target]) => copyIfChanged(path.join(assets, source), path.join(paths.bin(), target))),
     );
@@ -137,13 +136,33 @@ export async function ensureRuntimeFiles(): Promise<void> {
   preparedFor = root;
 }
 
-function writeJobFile(job: AlertJob): Promise<void> {
+/** Writes the job file the toast script reads. Skips identical content and never leaves a partial file. */
+async function writeJobFile(job: AlertJob): Promise<void> {
   const body = JSON.stringify({ id: job.id, title: job.title, body: job.body, style: job.style, dueMs: job.dueMs });
-  return fs.writeFile(paths.job(job.id), body, "utf8");
+  const file = paths.job(job.id);
+  try {
+    if ((await fs.readFile(file, "utf8")) === body) return;
+  } catch {
+    // Not written yet.
+  }
+  const temp = `${file}.${process.pid}.tmp`;
+  await fs.writeFile(temp, body, "utf8");
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      await fs.rename(temp, file);
+      return;
+    } catch (error) {
+      lastError = error;
+      await new Promise((resolve) => setTimeout(resolve, 20 + attempt * 30));
+    }
+  }
+  await fs.rm(temp, { force: true });
+  throw lastError;
 }
 
 /** Last resort when Task Scheduler refuses the task: a hidden process that sleeps until the due time. */
-function spawnWaiter(job: AlertJob): void {
+export function spawnWaiter(job: AlertJob): void {
   const fire = path.join(paths.bin(), "fire.ps1");
   const delaySeconds = Math.max(0, Math.ceil((job.dueMs - Date.now()) / 1000));
   const quote = (text: string) => `'${text.replace(/'/g, "''")}'`;
@@ -152,7 +171,7 @@ function spawnWaiter(job: AlertJob): void {
     POWERSHELL,
     ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-Command", command],
     {
-      detached: true,
+      // Not detached: a console less process makes powershell.exe exit without running the command.
       stdio: "ignore",
       windowsHide: true,
     },
@@ -160,9 +179,11 @@ function spawnWaiter(job: AlertJob): void {
   child.unref();
 }
 
-async function register(job: AlertJob): Promise<void> {
+async function registerOnce(job: AlertJob): Promise<void> {
   const xmlPath = path.join(paths.bin(), `${job.id}.xml`);
-  const xml = buildTaskXml(job.id, job.dueMs, path.join(paths.bin(), "fire.ps1"), getRoot());
+  // A trigger in the past is rejected, so anything due right now is nudged a couple of seconds ahead.
+  const dueMs = Math.max(job.dueMs, Date.now() + 2000);
+  const xml = buildTaskXml(job.id, dueMs, path.join(paths.bin(), "fire.ps1"), getRoot());
   await fs.writeFile(xmlPath, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(xml, "utf16le")]));
   try {
     await run(SCHTASKS, ["/Create", "/TN", `${TASK_FOLDER}Chrono_${job.id}`, "/XML", xmlPath, "/F"]);
@@ -171,63 +192,82 @@ async function register(job: AlertJob): Promise<void> {
   }
 }
 
+async function register(job: AlertJob): Promise<void> {
+  try {
+    await registerOnce(job);
+  } catch {
+    // Task Scheduler occasionally rejects a create that succeeds a moment later.
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    await registerOnce(job);
+  }
+}
+
+async function logProblem(message: string): Promise<void> {
+  await fs
+    .appendFile(path.join(paths.logs(), "fire.log"), `${new Date().toISOString()} ${message}\n`)
+    .catch(() => undefined);
+}
+
+async function registerOrFallBack(job: AlertJob): Promise<void> {
+  try {
+    await register(job);
+  } catch (error) {
+    await logProblem(`schtasks failed for ${job.id}: ${String(error)}`);
+    spawnWaiter(job);
+  }
+}
+
+/** Reads Chrono task ids out of `schtasks /Query /FO CSV /NH` output. */
+export function parseTaskIds(csv: string): Set<string> {
+  const ids = new Set<string>();
+  for (const line of csv.split(/\r?\n/)) {
+    const match = /^"\\Chrono\\Chrono_([A-Za-z0-9]+)"/.exec(line.trim());
+    if (match) ids.add(match[1]);
+  }
+  return ids;
+}
+
+async function listTaskIds(): Promise<Set<string>> {
+  return parseTaskIds(await run(SCHTASKS, ["/Query", "/FO", "CSV", "/NH"]));
+}
+
+async function deleteTask(id: string): Promise<void> {
+  await run(SCHTASKS, ["/Delete", "/TN", `${TASK_FOLDER}Chrono_${id}`, "/F"]).catch(() => undefined);
+}
+
 export const windowsScheduler: Scheduler = {
   async schedule(job) {
     await ensureRuntimeFiles();
     await writeJobFile(job);
-    try {
-      await register(job);
-    } catch (error) {
-      await fs
-        .appendFile(
-          path.join(paths.logs(), "fire.log"),
-          `${new Date().toISOString()} schtasks failed for ${job.id}: ${String(error)}\n`,
-        )
-        .catch(() => undefined);
-      spawnWaiter(job);
-    }
+    await registerOrFallBack(job);
   },
 
   async cancel(id) {
     await fs.rm(paths.job(id), { force: true });
-    await run(SCHTASKS, ["/Delete", "/TN", `${TASK_FOLDER}Chrono_${id}`, "/F"]).catch(() => undefined);
+    await deleteTask(id);
   },
 
   async sync(jobs, keepIds) {
     await ensureRuntimeFiles();
     await Promise.all(jobs.map(writeJobFile));
-    const wanted = new Set([...jobs.map((j) => j.id), ...keepIds]);
-    const existing = await fs.readdir(paths.jobs()).catch(() => [] as string[]);
+
+    const wanted = new Set(jobs.map((job) => job.id));
+    const keep = new Set(keepIds);
+    const files = await fs.readdir(paths.jobs()).catch(() => [] as string[]);
     await Promise.all(
-      existing
-        .filter((file) => file.endsWith(".json") && !wanted.has(file.slice(0, -5)))
-        .map((file) => fs.rm(path.join(paths.jobs(), file), { force: true })),
+      files
+        .filter((file) => file.endsWith(".json"))
+        .map((file) => file.slice(0, -5))
+        .filter((id) => !wanted.has(id) && !keep.has(id))
+        .map((id) => fs.rm(paths.job(id), { force: true })),
     );
-    const planFile = path.join(paths.bin(), "plan.json");
-    await fs.writeFile(
-      planFile,
-      JSON.stringify({ items: jobs.map((j) => ({ id: j.id, dueMs: j.dueMs })), keep: keepIds }),
-      "utf8",
-    );
-    const output = await run(POWERSHELL, [
-      "-NoProfile",
-      "-NonInteractive",
-      "-ExecutionPolicy",
-      "Bypass",
-      "-File",
-      path.join(paths.bin(), "chronoctl.ps1"),
-      "-Action",
-      "sync",
-      "-Root",
-      getRoot(),
-      "-PlanFile",
-      planFile,
-    ]);
-    try {
-      return JSON.parse(output.split(/\r?\n/).pop() ?? "{}") as SyncReport;
-    } catch {
-      return { added: 0, removed: 0, fixed: 0 };
-    }
+
+    const existing = await listTaskIds();
+    const missing = jobs.filter((job) => !existing.has(job.id));
+    const orphans = [...existing].filter((id) => !wanted.has(id) && !keep.has(id));
+    await Promise.all(missing.map(registerOrFallBack));
+    await Promise.all(orphans.map(deleteTask));
+    return { added: missing.length, removed: orphans.length, fixed: 0 };
   },
 };
 

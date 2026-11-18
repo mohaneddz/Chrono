@@ -101,7 +101,6 @@ src/
     scheduler.ts           Task Scheduler bridge
 assets/
   fire.ps1                 toast script run by Task Scheduler
-  chronoctl.ps1            bulk sync helper
 ```
 
 ## Windows limits worth knowing

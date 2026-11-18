@@ -21,8 +21,20 @@ function Write-Log([string]$message) {
 
 function Remove-OwnTask {
   try {
-    Unregister-ScheduledTask -TaskName ('Chrono_' + $Id) -TaskPath '\Chrono\' -Confirm:$false -ErrorAction SilentlyContinue
+    & schtasks.exe /Delete /TN ('\Chrono\Chrono_' + $Id) /F 2>&1 | Out-Null
   } catch { }
+}
+
+function Read-Job([string]$file) {
+  # The extension rewrites job files atomically, but retry anyway in case a read lands mid replace.
+  for ($attempt = 0; $attempt -lt 4; $attempt++) {
+    try {
+      return Get-Content -Raw -Encoding UTF8 -Path $file | ConvertFrom-Json
+    } catch {
+      Start-Sleep -Milliseconds 150
+    }
+  }
+  throw "could not read job file $file"
 }
 
 function Register-Aumid([string]$iconPath) {
@@ -49,7 +61,7 @@ try {
     exit 0
   }
 
-  $job = Get-Content -Raw -Encoding UTF8 -Path $jobFile | ConvertFrom-Json
+  $job = Read-Job $jobFile
   $iconPath = Join-Path $Root 'bin\icon.png'
   Register-Aumid $iconPath
 
