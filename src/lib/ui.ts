@@ -3,6 +3,7 @@ import { setReminder, startTimer } from "./alerts";
 import { addClock } from "./clocks";
 import { addCountdown } from "./countdowns";
 import { formatDuration } from "./duration";
+import { describeRepeat } from "./repeat";
 import { getPrefs, resolveHomeZone, resolveHour12 } from "./env";
 import { startStopwatch } from "./stopwatches";
 import type { ResultAction, ResultKind } from "./types";
@@ -103,12 +104,19 @@ export async function perform(action: ResultAction): Promise<string | null> {
       return `Timer started · ${formatDuration(action.durationMs, "long", { maxParts: 3 })} · ends ${ends}`;
     }
     case "setReminder": {
-      const item = await setReminder({ dueAt: action.dueAt, label: action.label });
+      const item = await setReminder({
+        dueAt: action.dueAt,
+        label: action.label,
+        repeat: action.repeat,
+        alarm: action.alarm,
+      });
+      if (action.repeat)
+        return `${action.alarm ? "Alarm" : "Repeating reminder"} set · ${item.label} · ${describeRepeat(action.repeat, hour12)}`;
       const wall = wallClock(zone, item.endsAt ?? Date.now());
       const today = wallClock(zone, Date.now());
       const sameDay = wall.year === today.year && wall.month === today.month && wall.day === today.day;
       const when = `${sameDay ? "" : `${wall.month}/${wall.day} `}${formatTime(wall, hour12)}`;
-      return `Reminder set · ${item.label} · ${when}`;
+      return `${action.alarm ? "Alarm" : "Reminder"} set · ${item.label} · ${when}`;
     }
     case "startStopwatch": {
       await startStopwatch(action.label);

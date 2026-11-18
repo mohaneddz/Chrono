@@ -1,7 +1,7 @@
 import { Action, ActionPanel, Icon, List } from "@raycast/api";
 import { AlertListItem } from "./components/AlertItem";
 import { NewReminderForm } from "./components/forms";
-import { isFinished, listAlerts } from "./lib/alerts";
+import { dueAt, isFinished, listAlerts } from "./lib/alerts";
 import type { AlertItem } from "./lib/alerts";
 import "./lib/env";
 import { useNow, useStored } from "./lib/hooks";
@@ -12,7 +12,7 @@ export default function Command() {
   const { data, isLoading, reload } = useStored(listAlerts, [] as AlertItem[]);
   const reminders = data.filter((item) => item.kind === "reminder");
 
-  const upcoming = reminders.filter((r) => !isFinished(r, now)).sort((a, b) => (a.endsAt ?? 0) - (b.endsAt ?? 0));
+  const upcoming = reminders.filter((r) => !isFinished(r, now)).sort((a, b) => dueAt(a, now) - dueAt(b, now));
   const fired = reminders.filter((r) => isFinished(r, now)).sort((a, b) => (b.endsAt ?? 0) - (a.endsAt ?? 0));
 
   return (

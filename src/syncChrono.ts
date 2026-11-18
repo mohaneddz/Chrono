@@ -1,5 +1,5 @@
 import { updateCommandMetadata } from "@raycast/api";
-import { listAlerts, nextDue, syncAlerts } from "./lib/alerts";
+import { dueAt, listAlerts, nextDue, syncAlerts } from "./lib/alerts";
 import { formatRelative } from "./lib/duration";
 import "./lib/env";
 
@@ -8,7 +8,7 @@ export default async function Command() {
     const report = await syncAlerts();
     const next = nextDue(await listAlerts(), Date.now());
     const subtitle = next
-      ? `${report.active} scheduled · next ${formatRelative((next.endsAt ?? Date.now()) - Date.now())}`
+      ? `${report.active} scheduled · next ${formatRelative(dueAt(next, Date.now()) - Date.now())}`
       : "Nothing scheduled";
     await updateCommandMetadata({ subtitle });
   } catch (error) {

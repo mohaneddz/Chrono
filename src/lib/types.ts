@@ -1,8 +1,10 @@
+import type { RepeatSpec } from "./repeat";
+
 export type ResultKind = "timer" | "reminder" | "stopwatch" | "zone" | "convert" | "date" | "countdown" | "math";
 
 export type ResultAction =
   | { type: "startTimer"; durationMs: number; label: string }
-  | { type: "setReminder"; dueAt: number; label: string }
+  | { type: "setReminder"; dueAt: number; label: string; repeat?: RepeatSpec; alarm?: boolean }
   | { type: "startStopwatch"; label: string }
   | { type: "saveCountdown"; targetAt: number; label: string }
   | { type: "addClock"; zone: string; label: string }
@@ -32,4 +34,6 @@ export interface ParseContext {
   /** IANA zone used for "local" time. */
   homeZone: string;
   hour12: boolean;
+  /** Zone Windows Task Scheduler runs in. Recurring schedules use it. Defaults to the machine zone. */
+  systemZone?: string;
 }

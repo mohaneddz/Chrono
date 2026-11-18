@@ -1,5 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { formatDuration } from "./duration";
+import { describeRepeat, nextRun } from "./repeat";
+import type { RepeatSpec } from "./repeat";
 import { getScheduler } from "./scheduler";
 import type { AlertJob, AlertStyle, SyncReport } from "./scheduler";
 import { readState, updateState } from "./store";
@@ -20,6 +22,10 @@ export interface AlertItem {
   remainingMs?: number;
   /** Set when a saved countdown owns this reminder. */
   countdownId?: string;
+  /** Recurring schedule. Windows Task Scheduler fires it, so it keeps going with Raycast closed. */
+  repeat?: RepeatSpec;
+  /** Overrides the alert style preference. Alarms ring until dismissed. */
+  style?: AlertStyle;
 }
 
 interface AlertsState {
@@ -46,25 +52,47 @@ export async function listAlerts(): Promise<AlertItem[]> {
   return Array.isArray(state.items) ? state.items : [];
 }
 
+/** When the item fires next. Recurring items compute it, one off items use their stored time. */
+export function dueAt(item: AlertItem, now: number): number {
+  if (item.repeat) return nextRun(item.repeat, now);
+  return item.endsAt ?? now;
+}
+
 export function isFinished(item: AlertItem, now: number): boolean {
-  return item.status === "running" && (item.endsAt ?? 0) <= now;
+  return !item.repeat && item.status === "running" && (item.endsAt ?? 0) <= now;
 }
 
 export function remainingMs(item: AlertItem, now: number): number {
   if (item.status === "paused") return item.remainingMs ?? 0;
-  return Math.max(0, (item.endsAt ?? now) - now);
+  return Math.max(0, dueAt(item, now) - now);
 }
 
 export function jobFor(item: AlertItem): AlertJob {
   const duration = item.durationMs ? formatDuration(item.durationMs, "long", { maxParts: 3 }) : "";
   const isTimer = item.kind === "timer";
   const title = isTimer ? item.label || "Timer finished" : item.label || "Reminder";
-  const body = isTimer ? (item.label ? `Timer finished · ${duration}` : `${duration} elapsed`) : "Reminder";
-  return { id: item.id, dueMs: item.endsAt ?? Date.now(), title, body, style: styleProvider() };
+  const defaultBody = item.style === "alarm" ? "Alarm" : "Reminder";
+  const body = isTimer
+    ? item.label
+      ? `Timer finished · ${duration}`
+      : `${duration} elapsed`
+    : item.repeat
+      ? describeRepeat(item.repeat, false)
+      : defaultBody;
+  const configured = styleProvider();
+  const style = item.style === "alarm" && configured !== "silent" ? "alarm" : configured;
+  return {
+    id: item.id,
+    dueMs: item.repeat ? item.repeat.anchorMs : (item.endsAt ?? Date.now()),
+    title: item.style === "alarm" && !item.label ? "Alarm" : title,
+    body,
+    style,
+    repeat: item.repeat,
+  };
 }
 
 async function schedule(item: AlertItem): Promise<void> {
-  if (item.status !== "running" || item.endsAt === undefined) return;
+  if (item.status !== "running" || (item.endsAt === undefined && !item.repeat)) return;
   await getScheduler().schedule(jobFor(item));
 }
 
@@ -103,15 +131,23 @@ export async function startTimer(input: { durationMs: number; label?: string }):
   return item;
 }
 
-export async function setReminder(input: { dueAt: number; label?: string; countdownId?: string }): Promise<AlertItem> {
+export async function setReminder(input: {
+  dueAt: number;
+  label?: string;
+  countdownId?: string;
+  repeat?: RepeatSpec;
+  alarm?: boolean;
+}): Promise<AlertItem> {
   const item: AlertItem = {
     id: newId(),
     kind: "reminder",
-    label: input.label?.trim() || "Reminder",
+    label: input.label?.trim() || (input.alarm ? "Alarm" : "Reminder"),
     createdAt: Date.now(),
     status: "running",
     endsAt: input.dueAt,
     countdownId: input.countdownId,
+    repeat: input.repeat,
+    style: input.alarm ? "alarm" : undefined,
   };
   await updateState<AlertsState>(STATE, EMPTY, (state) => ({ version: 1, items: [...(state.items ?? []), item] }));
   await schedule(item);
@@ -144,6 +180,7 @@ export async function cancelAlert(id: string): Promise<void> {
 /** Adds time to a running or paused timer. A finished timer restarts with just the added time. */
 export async function addTime(id: string, ms: number): Promise<AlertItem | null> {
   const updated = await mutate(id, (item, now) => {
+    if (item.repeat) return item;
     if (item.status === "paused")
       return {
         ...item,
@@ -172,18 +209,17 @@ export async function restartTimer(id: string): Promise<AlertItem | null> {
 }
 
 export async function snoozeAlert(id: string, ms: number): Promise<AlertItem | null> {
-  const updated = await mutate(id, (item, now) => ({
-    ...item,
-    status: "running",
-    endsAt: now + ms,
-    remainingMs: undefined,
-  }));
+  const updated = await mutate(id, (item, now) =>
+    item.repeat ? item : { ...item, status: "running", endsAt: now + ms, remainingMs: undefined },
+  );
   if (updated) await schedule(updated);
   return updated;
 }
 
 export async function rescheduleReminder(id: string, dueAt: number): Promise<AlertItem | null> {
-  const updated = await mutate(id, (item) => ({ ...item, status: "running", endsAt: dueAt, remainingMs: undefined }));
+  const updated = await mutate(id, (item) =>
+    item.repeat ? item : { ...item, status: "running", endsAt: dueAt, remainingMs: undefined },
+  );
   if (updated) await schedule(updated);
   return updated;
 }
@@ -227,8 +263,8 @@ export async function syncAlerts(): Promise<SyncReport & { active: number }> {
     );
     return { version: 1, items: kept };
   });
-  const upcoming = kept.filter((item) => item.status === "running" && (item.endsAt ?? 0) > now);
-  const overdue = kept.filter((item) => item.status === "running" && (item.endsAt ?? 0) <= now);
+  const upcoming = kept.filter((item) => item.status === "running" && (item.repeat || (item.endsAt ?? 0) > now));
+  const overdue = kept.filter((item) => item.status === "running" && !item.repeat && (item.endsAt ?? 0) <= now);
   const report = await getScheduler().sync(
     upcoming.map(jobFor),
     overdue.map((item) => item.id),
@@ -238,7 +274,7 @@ export async function syncAlerts(): Promise<SyncReport & { active: number }> {
 
 /** Next thing due, for a root search subtitle. */
 export function nextDue(items: AlertItem[], now: number): AlertItem | null {
-  const running = items.filter((item) => item.status === "running" && (item.endsAt ?? 0) > now);
-  running.sort((a, b) => (a.endsAt ?? 0) - (b.endsAt ?? 0));
+  const running = items.filter((item) => item.status === "running" && dueAt(item, now) > now);
+  running.sort((a, b) => dueAt(a, now) - dueAt(b, now));
   return running[0] ?? null;
 }

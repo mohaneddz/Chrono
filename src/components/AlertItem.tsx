@@ -3,6 +3,7 @@ import {
   addTime,
   cancelAlert,
   clearFinished,
+  dueAt,
   isFinished,
   pauseTimer,
   remainingMs,
@@ -14,6 +15,7 @@ import {
 } from "../lib/alerts";
 import type { AlertItem } from "../lib/alerts";
 import { parseDateExpr } from "../lib/dateQuery";
+import { describeRepeat } from "../lib/repeat";
 import { formatClock, formatDuration, formatRelative } from "../lib/duration";
 import { makeContext } from "../lib/env";
 import { shortcut } from "../lib/ui";
@@ -36,7 +38,7 @@ function progressIcon(fraction: number): Icon {
 
 function dueText(item: AlertItem): string {
   const ctx = makeContext();
-  const due = item.endsAt ?? Date.now();
+  const due = dueAt(item, Date.now());
   const wall = wallClock(ctx.homeZone, due);
   const diff = calendarDayDiff(wallClock(ctx.homeZone, ctx.now), wall);
   const day = diff === 0 ? "Today" : dayWord(diff);
@@ -73,8 +75,15 @@ export function AlertListItem({ item, now, reload }: Props) {
     icon = { source: progressIcon(fraction), tintColor: left < 60_000 ? Color.Orange : Color.Blue };
     subtitle = `Ends ${dueText(item)}`;
     accessory = { text: { value: formatClock(left), color: left < 60_000 ? Color.Orange : Color.PrimaryText } };
+  } else if (item.repeat) {
+    icon = { source: Icon.Repeat, tintColor: item.style === "alarm" ? Color.Red : Color.Purple };
+    subtitle = describeRepeat(item.repeat, makeContext().hour12);
+    accessory = { text: `next ${formatRelative(left)}` };
   } else {
-    icon = { source: Icon.Bell, tintColor: Color.Orange };
+    icon = {
+      source: item.style === "alarm" ? Icon.Alarm : Icon.Bell,
+      tintColor: item.style === "alarm" ? Color.Red : Color.Orange,
+    };
     subtitle = dueText(item);
     accessory = { text: formatRelative(left) };
   }
@@ -153,6 +162,24 @@ export function AlertListItem({ item, now, reload }: Props) {
       );
     if (isTimer)
       return <Action title="Pause Timer" icon={Icon.Pause} onAction={() => run("Paused", () => pauseTimer(item.id))} />;
+    if (item.repeat) {
+      return (
+        <Action.Push
+          title="Rename"
+          icon={Icon.Pencil}
+          target={
+            <RenameForm
+              current={item.label}
+              title="Rename"
+              onSubmit={async (label) => {
+                await renameAlert(item.id, label);
+                await reload();
+              }}
+            />
+          }
+        />
+      );
+    }
     return (
       <Action.Push
         title="Reschedule"
@@ -190,7 +217,7 @@ export function AlertListItem({ item, now, reload }: Props) {
                 onAction={() => run("Added 5 minutes", () => addTime(item.id, 300_000))}
               />
             )}
-            {!isTimer && snoozeMenu}
+            {!isTimer && !item.repeat && snoozeMenu}
             {!isTimer && finished && (
               <Action.Push
                 title="Reschedule"

@@ -70,7 +70,8 @@ try {
   $lateMs = $nowMs - $dueMs
   $title = [string]$job.title
   $body = [string]$job.body
-  if ($lateMs -gt 120000) {
+  $recurring = [bool]$job.recurring
+  if ($lateMs -gt 120000 -and -not $recurring) {
     $dueLocal = [DateTimeOffset]::FromUnixTimeMilliseconds([int64]$dueMs).LocalDateTime
     $missed = 'Missed at ' + $dueLocal.ToString('t')
     if ($body) { $body = "$body`n$missed" } else { $body = $missed }
@@ -124,9 +125,12 @@ try {
   $toast.Group = 'Chrono'
   [Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier($aumid).Show($toast)
 
-  Write-Log ("fired {0} late={1}ms style={2}" -f $Id, [int]$lateMs, $style)
-  Remove-Item -Path $jobFile -Force -ErrorAction SilentlyContinue
-  Remove-OwnTask
+  Write-Log ("fired {0} late={1}ms style={2} recurring={3}" -f $Id, [int]$lateMs, $style, $recurring)
+  if (-not $recurring) {
+    # One off alerts clean up after themselves. Recurring ones stay for the next run.
+    Remove-Item -Path $jobFile -Force -ErrorAction SilentlyContinue
+    Remove-OwnTask
+  }
   if ($style -eq 'alarm') { Start-Sleep -Seconds 2 }
 } catch {
   Write-Log ("error {0}: {1}" -f $Id, $_.Exception.Message)

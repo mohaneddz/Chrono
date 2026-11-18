@@ -2,7 +2,7 @@ import { Action, ActionPanel, Color, Icon, LaunchProps, LaunchType, launchComman
 import { useEffect, useMemo, useState } from "react";
 import { AlertListItem } from "./components/AlertItem";
 import { NewReminderForm, NewTimerForm } from "./components/forms";
-import { isFinished, listAlerts, syncAlerts } from "./lib/alerts";
+import { dueAt, isFinished, listAlerts, syncAlerts } from "./lib/alerts";
 import type { AlertItem } from "./lib/alerts";
 import { formatStopwatch } from "./lib/duration";
 import { makeContext } from "./lib/env";
@@ -176,7 +176,7 @@ function Overview({
     .sort((a, b) => (a.endsAt ?? Infinity) - (b.endsAt ?? Infinity));
   const upcoming = alerts
     .filter((a) => a.kind === "reminder" && !isFinished(a, now))
-    .sort((a, b) => (a.endsAt ?? 0) - (b.endsAt ?? 0));
+    .sort((a, b) => dueAt(a, now) - dueAt(b, now));
   const done = alerts
     .filter((a) => isFinished(a, now))
     .sort((a, b) => (b.endsAt ?? 0) - (a.endsAt ?? 0))

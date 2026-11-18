@@ -1,6 +1,7 @@
 import { parseUnitConversion } from "./convert";
 import { parseDateQuery } from "./dateQuery";
-import { parseReminderQuery, parseStopwatchQuery, parseTimerQuery } from "./intents";
+import { parseStopwatchQuery, parseTimerQuery } from "./intents";
+import { GUESSED_REMINDER_SCORE, parseReminderQuery } from "./reminders";
 import type { ParseContext, QueryResult } from "./types";
 import { parseZoneQuery } from "./zoneQuery";
 
@@ -27,7 +28,10 @@ export function parseQuery(input: string, ctx: ParseContext): QueryResult[] {
     seen.add(result.id);
     merged.push(result);
   }
-  return merged
+  // A reminder guessed from "label plus time" only shows when nothing more specific matched.
+  const specific = merged.some((r) => !(r.kind === "reminder" && r.score <= GUESSED_REMINDER_SCORE));
+  const kept = specific ? merged.filter((r) => !(r.kind === "reminder" && r.score <= GUESSED_REMINDER_SCORE)) : merged;
+  return kept
     .map((result, index) => ({ result, index }))
     .sort((a, b) => b.result.score - a.result.score || a.index - b.index)
     .map((entry) => entry.result);

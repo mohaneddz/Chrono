@@ -4,7 +4,9 @@ import { addCountdown } from "../lib/countdowns";
 import { parseDateExpr } from "../lib/dateQuery";
 import { formatDuration } from "../lib/duration";
 import { makeContext } from "../lib/env";
-import { parseReminderBody, parseTimerBody } from "../lib/intents";
+import { parseTimerBody } from "../lib/intents";
+import { parseReminderBody, parseReminderText } from "../lib/reminders";
+import { describeRepeat } from "../lib/repeat";
 import { announce, fail, perform } from "../lib/ui";
 import { formatDateLong, formatTime, wallClock } from "../lib/zones";
 
@@ -77,18 +79,28 @@ export function NewReminderForm({ onDone, initialLabel }: FormProps) {
   const { pop } = useNavigation();
   const [text, setText] = useState(initialLabel ?? "");
 
-  const parsed = useMemo(() => (text.trim() ? parseReminderBody(text, makeContext()) : null), [text]);
+  const parsed = useMemo(() => (text.trim() ? parseReminderText(text, makeContext()).parsed : null), [text]);
 
   async function submit() {
     if (!parsed) {
-      await fail("Add a time", "Try: in 2 hours to call mom, or tomorrow at 9am send the invoice");
+      await fail("Add a time", "Try: in 2 hours to call mom, every weekday at 8am stand up, alarm 7am");
+      return;
+    }
+    if (parsed.error) {
+      await fail(parsed.error);
       return;
     }
     if (parsed.dueAt <= Date.now()) {
       await fail("That time has already passed");
       return;
     }
-    const message = await perform({ type: "setReminder", dueAt: parsed.dueAt, label: parsed.label || "Reminder" });
+    const message = await perform({
+      type: "setReminder",
+      dueAt: parsed.dueAt,
+      label: parsed.label || (parsed.alarm ? "Alarm" : "Reminder"),
+      repeat: parsed.repeat,
+      alarm: parsed.alarm,
+    });
     await onDone?.();
     pop();
     if (message) await announce(message, { keepOpen: true });
@@ -106,7 +118,7 @@ export function NewReminderForm({ onDone, initialLabel }: FormProps) {
       <Form.TextField
         id="text"
         title="Reminder"
-        placeholder="in 2 hours to call mom"
+        placeholder="in 2 hours to call mom, every weekday 8am, alarm 7am"
         value={text}
         onChange={setText}
         autoFocus
@@ -114,11 +126,17 @@ export function NewReminderForm({ onDone, initialLabel }: FormProps) {
       <Form.Description
         title="Preview"
         text={
-          parsed
-            ? `${parsed.label || "Reminder"} · ${describeWhen(parsed.dueAt)}${parsed.defaulted ? " (9:00 by default)" : ""}`
-            : text.trim()
-              ? "Add a time, like in 2 hours or tomorrow at 9am"
-              : "Describe what and when"
+          parsed?.error
+            ? parsed.error
+            : parsed
+              ? `${parsed.label || (parsed.alarm ? "Alarm" : "Reminder")} · ${
+                  parsed.repeat
+                    ? `${describeRepeat(parsed.repeat, makeContext().hour12)}, first ${describeWhen(parsed.dueAt)}`
+                    : describeWhen(parsed.dueAt)
+                }${parsed.defaulted && !parsed.repeat ? " (9:00 by default)" : ""}`
+              : text.trim()
+                ? "Add a time, like in 2 hours or tomorrow at 9am"
+                : "Describe what and when"
         }
       />
     </Form>

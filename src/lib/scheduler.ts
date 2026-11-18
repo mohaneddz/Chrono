@@ -1,6 +1,7 @@
 import { execFile, spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
+import type { RepeatSpec } from "./repeat";
 import { getAssetsDir, getRoot, paths } from "./root";
 
 export type AlertStyle = "persistent" | "alarm" | "standard" | "silent";
@@ -11,6 +12,8 @@ export interface AlertJob {
   title: string;
   body: string;
   style: AlertStyle;
+  /** Recurring schedule. `dueMs` is then the anchor the schedule counts from. */
+  repeat?: RepeatSpec;
 }
 
 export interface SyncReport {
@@ -54,19 +57,95 @@ function escapeXml(text: string): string {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-export function buildTaskXml(id: string, dueMs: number, fireScript: string, root: string): string {
-  const due = new Date(dueMs);
-  const end = new Date(dueMs + 7 * 86_400_000);
+const WEEKDAY_TAGS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const MONTH_TAGS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/** ISO 8601 duration such as PT1H30M or P2D, which Task Scheduler wants for repeat intervals. */
+export function isoDuration(ms: number): string {
+  const minutes = Math.max(1, Math.round(ms / 60_000));
+  const days = Math.floor(minutes / 1440);
+  const hours = Math.floor((minutes % 1440) / 60);
+  const mins = minutes % 60;
+  const time = hours || mins ? `T${hours ? `${hours}H` : ""}${mins ? `${mins}M` : ""}` : "";
+  return `P${days ? `${days}D` : ""}${time}`;
+}
+
+function buildTriggerXml(dueMs: number, repeat?: RepeatSpec): string {
+  const start = localIso(new Date(dueMs));
+  if (!repeat) {
+    const end = localIso(new Date(dueMs + 7 * 86_400_000));
+    return `<TimeTrigger>
+      <StartBoundary>${start}</StartBoundary>
+      <EndBoundary>${end}</EndBoundary>
+      <Enabled>true</Enabled>
+    </TimeTrigger>`;
+  }
+  switch (repeat.type) {
+    case "every":
+      return `<TimeTrigger>
+      <StartBoundary>${start}</StartBoundary>
+      <Enabled>true</Enabled>
+      <Repetition>
+        <Interval>${isoDuration(repeat.everyMs)}</Interval>
+        <StopAtDurationEnd>false</StopAtDurationEnd>
+      </Repetition>
+    </TimeTrigger>`;
+    case "daily":
+      return `<CalendarTrigger>
+      <StartBoundary>${start}</StartBoundary>
+      <Enabled>true</Enabled>
+      <ScheduleByDay><DaysInterval>${repeat.everyDays}</DaysInterval></ScheduleByDay>
+    </CalendarTrigger>`;
+    case "weekly":
+      return `<CalendarTrigger>
+      <StartBoundary>${start}</StartBoundary>
+      <Enabled>true</Enabled>
+      <ScheduleByWeek>
+        <WeeksInterval>${repeat.everyWeeks}</WeeksInterval>
+        <DaysOfWeek>${repeat.days.map((day) => `<${WEEKDAY_TAGS[day]} />`).join("")}</DaysOfWeek>
+      </ScheduleByWeek>
+    </CalendarTrigger>`;
+    case "monthly":
+      return `<CalendarTrigger>
+      <StartBoundary>${start}</StartBoundary>
+      <Enabled>true</Enabled>
+      <ScheduleByMonth>
+        <DaysOfMonth><Day>${repeat.day === "last" ? "Last" : repeat.day}</Day></DaysOfMonth>
+        <Months>${MONTH_TAGS.map((month) => `<${month} />`).join("")}</Months>
+      </ScheduleByMonth>
+    </CalendarTrigger>`;
+    case "yearly":
+      return `<CalendarTrigger>
+      <StartBoundary>${start}</StartBoundary>
+      <Enabled>true</Enabled>
+      <ScheduleByMonth>
+        <DaysOfMonth><Day>${repeat.day}</Day></DaysOfMonth>
+        <Months><${MONTH_TAGS[repeat.month - 1]} /></Months>
+      </ScheduleByMonth>
+    </CalendarTrigger>`;
+  }
+}
+
+export function buildTaskXml(id: string, dueMs: number, fireScript: string, root: string, repeat?: RepeatSpec): string {
   const args = `--headless powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${fireScript}" -Root "${root}" -Id ${id}`;
   return `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo><Description>Chrono alert. Safe to delete.</Description></RegistrationInfo>
   <Triggers>
-    <TimeTrigger>
-      <StartBoundary>${localIso(due)}</StartBoundary>
-      <EndBoundary>${localIso(end)}</EndBoundary>
-      <Enabled>true</Enabled>
-    </TimeTrigger>
+    ${buildTriggerXml(dueMs, repeat)}
   </Triggers>
   <Principals>
     <Principal id="Author">
@@ -92,7 +171,7 @@ export function buildTaskXml(id: string, dueMs: number, fireScript: string, root
     <WakeToRun>false</WakeToRun>
     <ExecutionTimeLimit>PT5M</ExecutionTimeLimit>
     <Priority>5</Priority>
-    <DeleteExpiredTaskAfter>P1D</DeleteExpiredTaskAfter>
+    ${repeat ? "" : "<DeleteExpiredTaskAfter>P1D</DeleteExpiredTaskAfter>"}
   </Settings>
   <Actions Context="Author">
     <Exec>
@@ -140,7 +219,14 @@ export async function ensureRuntimeFiles(): Promise<void> {
 
 /** Writes the job file the toast script reads. Skips identical content and never leaves a partial file. */
 async function writeJobFile(job: AlertJob): Promise<void> {
-  const body = JSON.stringify({ id: job.id, title: job.title, body: job.body, style: job.style, dueMs: job.dueMs });
+  const body = JSON.stringify({
+    id: job.id,
+    title: job.title,
+    body: job.body,
+    style: job.style,
+    dueMs: job.dueMs,
+    recurring: job.repeat ? true : undefined,
+  });
   const file = paths.job(job.id);
   try {
     if ((await fs.readFile(file, "utf8")) === body) return;
@@ -184,8 +270,8 @@ export function spawnWaiter(job: AlertJob): void {
 async function registerOnce(job: AlertJob): Promise<void> {
   const xmlPath = path.join(paths.bin(), `${job.id}.xml`);
   // A trigger in the past is rejected, so anything due right now is nudged a couple of seconds ahead.
-  const dueMs = Math.max(job.dueMs, Date.now() + 2000);
-  const xml = buildTaskXml(job.id, dueMs, path.join(paths.bin(), "fire.ps1"), getRoot());
+  const dueMs = job.repeat ? job.dueMs : Math.max(job.dueMs, Date.now() + 2000);
+  const xml = buildTaskXml(job.id, dueMs, path.join(paths.bin(), "fire.ps1"), getRoot(), job.repeat);
   await fs.writeFile(xmlPath, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(xml, "utf16le")]));
   try {
     await run(SCHTASKS, ["/Create", "/TN", `${TASK_FOLDER}Chrono_${job.id}`, "/XML", xmlPath, "/F"]);
