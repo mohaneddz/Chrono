@@ -64,10 +64,12 @@ switch ($Action) {
     $plan = Get-Content -Raw -Encoding UTF8 -Path $PlanFile | ConvertFrom-Json
     $wanted = @{}
     foreach ($item in @($plan.items)) { $wanted[[string]$item.id] = [double]$item.dueMs }
+    $keep = @{}
+    foreach ($kept in @($plan.keep)) { if ($null -ne $kept) { $keep[[string]$kept] = $true } }
     $existing = Get-Existing
     $added = 0; $removed = 0; $fixed = 0
     foreach ($key in @($existing.Keys)) {
-      if (-not $wanted.ContainsKey($key)) { Remove-Alert $key; $removed++ }
+      if (-not $wanted.ContainsKey($key) -and -not $keep.ContainsKey($key)) { Remove-Alert $key; $removed++ }
     }
     foreach ($key in $wanted.Keys) {
       if (-not $existing.ContainsKey($key)) {

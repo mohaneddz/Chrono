@@ -187,6 +187,7 @@
     "lintFix": "ray lint --fix",
     "test": "vitest run",
     "icons": "node scripts/makeIcons.mjs",
+    "checkScheduler": "tsx scripts/checkScheduler.ts",
     "bundle": "ray bundle"
   }
 }
