@@ -20,6 +20,8 @@ export interface QueryResult {
   primary: ResultAction;
   /** Extra actions offered in the action panel, in order. */
   secondary?: ResultAction[];
+  /** Other forms of the same answer the user can copy, such as an ISO date. */
+  alternates?: Array<{ label: string; text: string }>;
   /** The result changes as time passes, so the UI refreshes it every second. */
   live?: boolean;
 }

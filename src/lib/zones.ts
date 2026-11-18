@@ -519,10 +519,12 @@ function buildIndexes(): void {
     ids = [];
   }
   if (!ids.includes("UTC")) ids.push("UTC");
+  // Real zone names that people more often mean as something else, such as the holiday.
+  const ambiguousCities = new Set(["christmas", "easter"]);
   for (const id of ids) {
     validIds.set(id.toLowerCase(), id);
     const city = id.split("/").pop()!.replace(/_/g, " ").toLowerCase();
-    if (!cityIndex.has(city)) cityIndex.set(city, id);
+    if (!cityIndex.has(city) && !ambiguousCities.has(city)) cityIndex.set(city, id);
   }
 }
 

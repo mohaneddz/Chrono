@@ -210,6 +210,25 @@ export function findDuration(input: string, options: DurationOptions = {}): Dura
   return null;
 }
 
+export interface DurationPart {
+  value: number;
+  unit: UnitKey;
+}
+
+/** Breaks "1 year 2 months 3 days" into parts so calendar math can treat months and years properly. */
+export function splitDurationParts(input: string): DurationPart[] | null {
+  const found = findDuration(input, { colon: "hm" });
+  if (!found || found.kind !== "units") return null;
+  const parts: DurationPart[] = [];
+  PART_GLOBAL.lastIndex = 0;
+  let part: RegExpExecArray | null;
+  while ((part = PART_GLOBAL.exec(found.matched)) !== null) {
+    const unit = resolveUnit(part[2]);
+    if (unit) parts.push({ value: toNumber(part[1]), unit });
+  }
+  return parts.length > 0 ? parts : null;
+}
+
 const FILLER = /\b(?:for|about|around|approximately|roughly|a|the|of|me|timer|countdown|set|start|in|within|after|from now)\b|[~≈]/gi;
 
 /** True when the whole input is a duration, ignoring filler words like "for" or "about". */
