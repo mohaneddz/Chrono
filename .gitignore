@@ -8,3 +8,4 @@ npm-debug.log*
 coverage/
 *.log
 raycast-env.d.ts
+.scratch/
