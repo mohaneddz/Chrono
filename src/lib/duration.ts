@@ -107,7 +107,10 @@ const SMALL_WORDS: Record<string, number> = {
 
 const TENS = "twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety";
 const ONES = "one|two|three|four|five|six|seven|eight|nine";
-const WORD_NUMBER = new RegExp(`\\b(?:(${TENS})[ -](${ONES})|${Object.keys(SMALL_WORDS).join("|")})\\b(?=\\s*(?:${unitPattern})(?![a-z]))`, "gi");
+const WORD_NUMBER = new RegExp(
+  `\\b(?:(${TENS})[ -](${ONES})|${Object.keys(SMALL_WORDS).join("|")})\\b(?=\\s*(?:${unitPattern})(?![a-z]))`,
+  "gi",
+);
 
 /** Rewrites "an hour", "half an hour", "thirty minutes", "2 hours and a half" into plain numeric forms. */
 export function normalizeNumberWords(input: string): string {
@@ -229,7 +232,8 @@ export function splitDurationParts(input: string): DurationPart[] | null {
   return parts.length > 0 ? parts : null;
 }
 
-const FILLER = /\b(?:for|about|around|approximately|roughly|a|the|of|me|timer|countdown|set|start|in|within|after|from now)\b|[~≈]/gi;
+const FILLER =
+  /\b(?:for|about|around|approximately|roughly|a|the|of|me|timer|countdown|set|start|in|within|after|from now)\b|[~≈]/gi;
 
 /** True when the whole input is a duration, ignoring filler words like "for" or "about". */
 export function parseWholeDuration(input: string, options: DurationOptions = {}): number | null {

@@ -156,7 +156,11 @@ export function monthName(month: number, short = false): string {
   return short ? name.slice(0, 3) : name;
 }
 
-export function formatTime(wall: Pick<WallClock, "hour" | "minute" | "second">, hour12: boolean, seconds = false): string {
+export function formatTime(
+  wall: Pick<WallClock, "hour" | "minute" | "second">,
+  hour12: boolean,
+  seconds = false,
+): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   const tail = seconds ? `:${pad(wall.second)}` : "";
   if (!hour12) return `${pad(wall.hour)}:${pad(wall.minute)}${tail}`;
@@ -179,7 +183,10 @@ export function isoDate(wall: Pick<WallClock, "year" | "month" | "day">): string
 }
 
 /** Whole calendar days from one wall clock date to another. */
-export function calendarDayDiff(from: Pick<WallClock, "year" | "month" | "day">, to: Pick<WallClock, "year" | "month" | "day">): number {
+export function calendarDayDiff(
+  from: Pick<WallClock, "year" | "month" | "day">,
+  to: Pick<WallClock, "year" | "month" | "day">,
+): number {
   const a = Date.UTC(from.year, from.month - 1, from.day);
   const b = Date.UTC(to.year, to.month - 1, to.day);
   return Math.round((b - a) / 86_400_000);
@@ -456,7 +463,25 @@ const ABBREVIATIONS: Record<string, { zone: string; label: string }> = {
   sast: { zone: "Africa/Johannesburg", label: "South Africa Time" },
 };
 
-const BARE_ABBREVIATIONS = new Set(["utc", "gmt", "est", "edt", "pst", "pdt", "cst", "cdt", "mst", "mdt", "cet", "cest", "jst", "kst", "bst", "aest", "aedt"]);
+const BARE_ABBREVIATIONS = new Set([
+  "utc",
+  "gmt",
+  "est",
+  "edt",
+  "pst",
+  "pdt",
+  "cst",
+  "cdt",
+  "mst",
+  "mdt",
+  "cet",
+  "cest",
+  "jst",
+  "kst",
+  "bst",
+  "aest",
+  "aedt",
+]);
 
 const NON_ZONE_WORDS = new Set([
   "ms",
@@ -641,7 +666,8 @@ export function suggestZones(query: string, limit = 12): ResolvedZone[] {
   const exact = resolveZone(query);
   if (exact) add(exact.zone, exact.label);
   for (const key of Object.keys(ALIASES)) {
-    if (!name || key.includes(name)) add(ALIASES[key], titleCase(key.length <= 3 ? labelForZone(ALIASES[key]).toLowerCase() : key));
+    if (!name || key.includes(name))
+      add(ALIASES[key], titleCase(key.length <= 3 ? labelForZone(ALIASES[key]).toLowerCase() : key));
   }
   for (const [key, id] of cityIndex!) {
     if (!name || key.includes(name)) add(id, labelForZone(id));

@@ -68,7 +68,10 @@ async function schedule(item: AlertItem): Promise<void> {
   await getScheduler().schedule(jobFor(item));
 }
 
-async function mutate(id: string, change: (item: AlertItem, now: number) => AlertItem | null): Promise<AlertItem | null> {
+async function mutate(
+  id: string,
+  change: (item: AlertItem, now: number) => AlertItem | null,
+): Promise<AlertItem | null> {
   let result: AlertItem | null = null;
   const now = Date.now();
   await updateState<AlertsState>(STATE, EMPTY, (state) => {
@@ -141,9 +144,19 @@ export async function cancelAlert(id: string): Promise<void> {
 /** Adds time to a running or paused timer. A finished timer restarts with just the added time. */
 export async function addTime(id: string, ms: number): Promise<AlertItem | null> {
   const updated = await mutate(id, (item, now) => {
-    if (item.status === "paused") return { ...item, remainingMs: Math.max(1000, (item.remainingMs ?? 0) + ms), durationMs: (item.durationMs ?? 0) + ms };
-    if (isFinished(item, now)) return { ...item, endsAt: now + ms, durationMs: item.kind === "timer" ? ms : item.durationMs };
-    return { ...item, endsAt: (item.endsAt ?? now) + ms, durationMs: item.kind === "timer" ? (item.durationMs ?? 0) + ms : item.durationMs };
+    if (item.status === "paused")
+      return {
+        ...item,
+        remainingMs: Math.max(1000, (item.remainingMs ?? 0) + ms),
+        durationMs: (item.durationMs ?? 0) + ms,
+      };
+    if (isFinished(item, now))
+      return { ...item, endsAt: now + ms, durationMs: item.kind === "timer" ? ms : item.durationMs };
+    return {
+      ...item,
+      endsAt: (item.endsAt ?? now) + ms,
+      durationMs: item.kind === "timer" ? (item.durationMs ?? 0) + ms : item.durationMs,
+    };
   });
   if (updated) await schedule(updated);
   return updated;
@@ -159,7 +172,12 @@ export async function restartTimer(id: string): Promise<AlertItem | null> {
 }
 
 export async function snoozeAlert(id: string, ms: number): Promise<AlertItem | null> {
-  const updated = await mutate(id, (item, now) => ({ ...item, status: "running", endsAt: now + ms, remainingMs: undefined }));
+  const updated = await mutate(id, (item, now) => ({
+    ...item,
+    status: "running",
+    endsAt: now + ms,
+    remainingMs: undefined,
+  }));
   if (updated) await schedule(updated);
   return updated;
 }
@@ -204,12 +222,17 @@ export async function syncAlerts(): Promise<SyncReport & { active: number }> {
   const now = Date.now();
   let kept: AlertItem[] = [];
   await updateState<AlertsState>(STATE, EMPTY, (state) => {
-    kept = (state.items ?? []).filter((item) => !(isFinished(item, now) && now - (item.endsAt ?? now) > KEEP_FINISHED_MS));
+    kept = (state.items ?? []).filter(
+      (item) => !(isFinished(item, now) && now - (item.endsAt ?? now) > KEEP_FINISHED_MS),
+    );
     return { version: 1, items: kept };
   });
   const upcoming = kept.filter((item) => item.status === "running" && (item.endsAt ?? 0) > now);
   const overdue = kept.filter((item) => item.status === "running" && (item.endsAt ?? 0) <= now);
-  const report = await getScheduler().sync(upcoming.map(jobFor), overdue.map((item) => item.id));
+  const report = await getScheduler().sync(
+    upcoming.map(jobFor),
+    overdue.map((item) => item.id),
+  );
   return { ...report, active: upcoming.length };
 }
 

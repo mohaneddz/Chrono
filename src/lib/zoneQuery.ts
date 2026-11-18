@@ -62,7 +62,9 @@ function differenceResult(a: ResolvedZone, b: ResolvedZone, ctx: ParseContext): 
   const wallB = wallClock(b.zone, ctx.now);
   const delta = wallB.offsetMs - wallA.offsetMs;
   const title =
-    delta === 0 ? `${a.label} and ${b.label} share the same time` : `${b.label} is ${describeOffsetDifference(delta, a.label)}`;
+    delta === 0
+      ? `${a.label} and ${b.label} share the same time`
+      : `${b.label} is ${describeOffsetDifference(delta, a.label)}`;
   const timeA = formatTime(wallA, ctx.hour12);
   const timeB = formatTime(wallB, ctx.hour12);
   return {
@@ -111,7 +113,15 @@ function conversionResult(
     score,
     primary: { type: "copy" },
     secondary: [
-      ...(future ? [{ type: "setReminder" as const, dueAt: moment.instant, label: `${sourceTime} ${from.label} / ${targetTime} ${to.label}` }] : []),
+      ...(future
+        ? [
+            {
+              type: "setReminder" as const,
+              dueAt: moment.instant,
+              label: `${sourceTime} ${from.label} / ${targetTime} ${to.label}`,
+            },
+          ]
+        : []),
       { type: "addClock" as const, zone: to.zone, label: to.label },
     ],
   };
@@ -129,7 +139,9 @@ function splitDay(rest: string, ctx: ParseContext): { dayText: string | null; re
   const parsed = chrono.parse(rest, { instant: new Date(ctx.now), timezone: 0 }, { forwardDate: true });
   if (parsed.length === 0) return { dayText: null, remainder: rest };
   const hit = parsed[0];
-  const remainder = (rest.slice(0, hit.index) + " " + rest.slice(hit.index + hit.text.length)).replace(/\s+/g, " ").trim();
+  const remainder = (rest.slice(0, hit.index) + " " + rest.slice(hit.index + hit.text.length))
+    .replace(/\s+/g, " ")
+    .trim();
   return { dayText: hit.text, remainder };
 }
 
@@ -140,7 +152,11 @@ function resolveDay(dayText: string | null, zone: string, ctx: ParseContext): Da
   const parsed = chrono.parse(dayText, { instant: new Date(ctx.now), timezone: offsetMinutes }, { forwardDate: true });
   if (parsed.length === 0) return { year: today.year, month: today.month, day: today.day };
   const start = parsed[0].start;
-  return { year: start.get("year") ?? today.year, month: start.get("month") ?? today.month, day: start.get("day") ?? today.day };
+  return {
+    year: start.get("year") ?? today.year,
+    month: start.get("month") ?? today.month,
+    day: start.get("day") ?? today.day,
+  };
 }
 
 function resolvePair(leftText: string, rightText: string): { from: ResolvedZone | null; to: ResolvedZone | null } {

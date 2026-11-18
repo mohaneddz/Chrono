@@ -119,7 +119,11 @@ let preparedFor = "";
 export async function ensureRuntimeFiles(): Promise<void> {
   const root = getRoot();
   if (preparedFor === root) return;
-  await Promise.all([fs.mkdir(paths.bin(), { recursive: true }), fs.mkdir(paths.jobs(), { recursive: true }), fs.mkdir(paths.logs(), { recursive: true })]);
+  await Promise.all([
+    fs.mkdir(paths.bin(), { recursive: true }),
+    fs.mkdir(paths.jobs(), { recursive: true }),
+    fs.mkdir(paths.logs(), { recursive: true }),
+  ]);
   const assets = getAssetsDir();
   if (assets) {
     await Promise.all(
@@ -144,11 +148,15 @@ function spawnWaiter(job: AlertJob): void {
   const delaySeconds = Math.max(0, Math.ceil((job.dueMs - Date.now()) / 1000));
   const quote = (text: string) => `'${text.replace(/'/g, "''")}'`;
   const command = `Start-Sleep -Seconds ${delaySeconds}; & ${quote(fire)} -Root ${quote(getRoot())} -Id ${job.id}`;
-  const child = spawn(POWERSHELL, ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-Command", command], {
-    detached: true,
-    stdio: "ignore",
-    windowsHide: true,
-  });
+  const child = spawn(
+    POWERSHELL,
+    ["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-ExecutionPolicy", "Bypass", "-Command", command],
+    {
+      detached: true,
+      stdio: "ignore",
+      windowsHide: true,
+    },
+  );
   child.unref();
 }
 
@@ -170,7 +178,12 @@ export const windowsScheduler: Scheduler = {
     try {
       await register(job);
     } catch (error) {
-      await fs.appendFile(path.join(paths.logs(), "fire.log"), `${new Date().toISOString()} schtasks failed for ${job.id}: ${String(error)}\n`).catch(() => undefined);
+      await fs
+        .appendFile(
+          path.join(paths.logs(), "fire.log"),
+          `${new Date().toISOString()} schtasks failed for ${job.id}: ${String(error)}\n`,
+        )
+        .catch(() => undefined);
       spawnWaiter(job);
     }
   },
@@ -191,7 +204,11 @@ export const windowsScheduler: Scheduler = {
         .map((file) => fs.rm(path.join(paths.jobs(), file), { force: true })),
     );
     const planFile = path.join(paths.bin(), "plan.json");
-    await fs.writeFile(planFile, JSON.stringify({ items: jobs.map((j) => ({ id: j.id, dueMs: j.dueMs })), keep: keepIds }), "utf8");
+    await fs.writeFile(
+      planFile,
+      JSON.stringify({ items: jobs.map((j) => ({ id: j.id, dueMs: j.dueMs })), keep: keepIds }),
+      "utf8",
+    );
     const output = await run(POWERSHELL, [
       "-NoProfile",
       "-NonInteractive",

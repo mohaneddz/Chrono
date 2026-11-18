@@ -24,7 +24,10 @@ const LABEL_NOISE_TRAILING = /(?:^|\s+)(?:for|called|named|in|at|on|by|to|that|o
 function cleanLabel(text: string): string {
   let label = text.replace(/\s+/g, " ").trim();
   for (let i = 0; i < 4; i++) {
-    const next = label.replace(LABEL_NOISE_LEADING, "").replace(LABEL_NOISE_TRAILING, "").replace(/^[\s,;:.\-–]+|[\s,;:.\-–]+$/g, "");
+    const next = label
+      .replace(LABEL_NOISE_LEADING, "")
+      .replace(LABEL_NOISE_TRAILING, "")
+      .replace(/^[\s,;:.\-–]+|[\s,;:.\-–]+$/g, "");
     if (next === label) break;
     label = next;
   }
@@ -94,9 +97,7 @@ function timerResult(timer: ParsedTimer, index: number, ctx: ParseContext, score
     copy: duration,
     score: score - index * 2,
     primary: { type: "startTimer", durationMs: timer.durationMs, label: timer.label },
-    secondary: [
-      { type: "setReminder", dueAt: endsAt, label: timer.label || `Timer · ${duration}` },
-    ],
+    secondary: [{ type: "setReminder", dueAt: endsAt, label: timer.label || `Timer · ${duration}` }],
   };
 }
 
@@ -164,7 +165,17 @@ function instantFromChrono(result: chrono.ParsedResult, ctx: ParseContext): { in
       for (const dayShift of [-1, 0]) {
         const shifted = new Date(Date.UTC(year, month - 1, day + dayShift));
         for (const h of [hour % 12, (hour % 12) + 12]) {
-          candidates.push(zonedToUtc(zone, shifted.getUTCFullYear(), shifted.getUTCMonth() + 1, shifted.getUTCDate(), h, minute, second));
+          candidates.push(
+            zonedToUtc(
+              zone,
+              shifted.getUTCFullYear(),
+              shifted.getUTCMonth() + 1,
+              shifted.getUTCDate(),
+              h,
+              minute,
+              second,
+            ),
+          );
         }
       }
       const future = candidates.filter((c) => c > ctx.now).sort((a, b) => a - b);
@@ -173,7 +184,10 @@ function instantFromChrono(result: chrono.ParsedResult, ctx: ParseContext): { in
     return { instant, defaulted: false };
   }
   if (start.isCertain("meridiem")) {
-    return { instant: zonedToUtc(zone, year, month, day, start.get("hour") ?? MORNING_DEFAULT_HOUR, 0, 0), defaulted: false };
+    return {
+      instant: zonedToUtc(zone, year, month, day, start.get("hour") ?? MORNING_DEFAULT_HOUR, 0, 0),
+      defaulted: false,
+    };
   }
   return { instant: zonedToUtc(zone, year, month, day, MORNING_DEFAULT_HOUR, 0, 0), defaulted: true };
 }
@@ -222,7 +236,9 @@ function reminderResult(parsed: ParsedReminder, ctx: ParseContext, score: number
     id: `reminder:${parsed.dueAt}:${label}:${tag}`,
     kind: "reminder",
     title: label,
-    subtitle: passed ? `That time has already passed · ${formatDateLong(wall)}` : `Remind ${tag ? tag + " · " : ""}${when} · ${formatRelative(parsed.dueAt - ctx.now)}`,
+    subtitle: passed
+      ? `That time has already passed · ${formatDateLong(wall)}`
+      : `Remind ${tag ? tag + " · " : ""}${when} · ${formatRelative(parsed.dueAt - ctx.now)}`,
     copy: `${label} · ${formatDateLong(wall)} ${formatTime(wall, ctx.hour12)}`,
     score,
     live: !passed,
@@ -241,10 +257,20 @@ function suggestionTimes(label: string, ctx: ParseContext): QueryResult[] {
   if (evening > ctx.now + 2 * UNIT_MS.h) options.push({ dueAt: evening, tag: "this evening" });
   const tomorrow = new Date(Date.UTC(today.year, today.month - 1, today.day + 1));
   options.push({
-    dueAt: zonedToUtc(ctx.homeZone, tomorrow.getUTCFullYear(), tomorrow.getUTCMonth() + 1, tomorrow.getUTCDate(), MORNING_DEFAULT_HOUR, 0, 0),
+    dueAt: zonedToUtc(
+      ctx.homeZone,
+      tomorrow.getUTCFullYear(),
+      tomorrow.getUTCMonth() + 1,
+      tomorrow.getUTCDate(),
+      MORNING_DEFAULT_HOUR,
+      0,
+      0,
+    ),
     tag: "tomorrow morning",
   });
-  return options.map((option, index) => reminderResult({ dueAt: option.dueAt, label, defaulted: true }, ctx, 100 - index * 3, option.tag));
+  return options.map((option, index) =>
+    reminderResult({ dueAt: option.dueAt, label, defaulted: true }, ctx, 100 - index * 3, option.tag),
+  );
 }
 
 export function parseReminderQuery(input: string, ctx: ParseContext): QueryResult[] {
@@ -263,7 +289,13 @@ export function parseReminderQuery(input: string, ctx: ParseContext): QueryResul
   const inMatch = IN_PREFIX.exec(text);
   if (inMatch) {
     const found = findDuration(inMatch[1], { defaultUnit: "min", colon: "ms" });
-    if (found && found.ms > 0 && cleanLabel(found.rest) && found.rest.trim().length > 0 && !/^(?:from now|ago|later)$/i.test(found.rest.trim())) {
+    if (
+      found &&
+      found.ms > 0 &&
+      cleanLabel(found.rest) &&
+      found.rest.trim().length > 0 &&
+      !/^(?:from now|ago|later)$/i.test(found.rest.trim())
+    ) {
       return [reminderResult({ dueAt: ctx.now + found.ms, label: cleanLabel(found.rest), defaulted: false }, ctx, 90)];
     }
   }
@@ -274,7 +306,8 @@ export function parseReminderQuery(input: string, ctx: ParseContext): QueryResul
 // Stopwatch
 // ---------------------------------------------------------------------------
 
-const STOPWATCH = /^(?:start\s+(?:a\s+|the\s+)?|new\s+|open\s+)?(?:stop\s?watch|sw)(?:\s+(?:for\s+|called\s+|named\s+)?(.+))?$/i;
+const STOPWATCH =
+  /^(?:start\s+(?:a\s+|the\s+)?|new\s+|open\s+)?(?:stop\s?watch|sw)(?:\s+(?:for\s+|called\s+|named\s+)?(.+))?$/i;
 
 export function parseStopwatchQuery(input: string): QueryResult[] {
   const match = STOPWATCH.exec(input.trim());

@@ -26,7 +26,9 @@ const EMPTY: StopwatchState = { version: 1, items: [] };
 const STATE = "stopwatches";
 
 export function elapsedMs(item: StopwatchItem, now: number): number {
-  return item.accumMs + (item.status === "running" && item.startedAt !== undefined ? Math.max(0, now - item.startedAt) : 0);
+  return (
+    item.accumMs + (item.status === "running" && item.startedAt !== undefined ? Math.max(0, now - item.startedAt) : 0)
+  );
 }
 
 export async function listStopwatches(): Promise<StopwatchItem[]> {
@@ -34,7 +36,10 @@ export async function listStopwatches(): Promise<StopwatchItem[]> {
   return Array.isArray(state.items) ? state.items : [];
 }
 
-async function change(id: string, fn: (item: StopwatchItem, now: number) => StopwatchItem | null): Promise<StopwatchItem | null> {
+async function change(
+  id: string,
+  fn: (item: StopwatchItem, now: number) => StopwatchItem | null,
+): Promise<StopwatchItem | null> {
   let result: StopwatchItem | null = null;
   const now = Date.now();
   await updateState<StopwatchState>(STATE, EMPTY, (state) => {
@@ -52,13 +57,25 @@ async function change(id: string, fn: (item: StopwatchItem, now: number) => Stop
 
 export async function startStopwatch(label = ""): Promise<StopwatchItem> {
   const now = Date.now();
-  const item: StopwatchItem = { id: newId(), label: label.trim(), createdAt: now, status: "running", startedAt: now, accumMs: 0, laps: [] };
+  const item: StopwatchItem = {
+    id: newId(),
+    label: label.trim(),
+    createdAt: now,
+    status: "running",
+    startedAt: now,
+    accumMs: 0,
+    laps: [],
+  };
   await updateState<StopwatchState>(STATE, EMPTY, (state) => ({ version: 1, items: [...(state.items ?? []), item] }));
   return item;
 }
 
 export const pauseStopwatch = (id: string) =>
-  change(id, (item, now) => (item.status === "running" ? { ...item, status: "paused", accumMs: elapsedMs(item, now), startedAt: undefined } : item));
+  change(id, (item, now) =>
+    item.status === "running"
+      ? { ...item, status: "paused", accumMs: elapsedMs(item, now), startedAt: undefined }
+      : item,
+  );
 
 export const resumeStopwatch = (id: string) =>
   change(id, (item, now) => (item.status === "paused" ? { ...item, status: "running", startedAt: now } : item));

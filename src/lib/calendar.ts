@@ -74,8 +74,18 @@ export function addParts(instant: number, parts: DurationPart[], sign: 1 | -1, z
   const hasDayShift = parts.some((p) => p.unit === "d" || p.unit === "w");
   let base: number;
   if (hasDayShift) {
-    const normalised = new Date(Date.UTC(finalYear, finalMonth - 1, Math.min(wall.day, daysInMonth(finalYear, finalMonth)) + (day - wall.day)));
-    base = zonedToUtc(zone, normalised.getUTCFullYear(), normalised.getUTCMonth() + 1, normalised.getUTCDate(), wall.hour, wall.minute, wall.second);
+    const normalised = new Date(
+      Date.UTC(finalYear, finalMonth - 1, Math.min(wall.day, daysInMonth(finalYear, finalMonth)) + (day - wall.day)),
+    );
+    base = zonedToUtc(
+      zone,
+      normalised.getUTCFullYear(),
+      normalised.getUTCMonth() + 1,
+      normalised.getUTCDate(),
+      wall.hour,
+      wall.minute,
+      wall.second,
+    );
   } else {
     base = zonedToUtc(zone, finalYear, finalMonth, clampedDay, wall.hour, wall.minute, wall.second);
   }

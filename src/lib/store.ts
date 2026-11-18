@@ -18,7 +18,7 @@ export async function readState<T>(name: string, fallback: T): Promise<T> {
     return fallback;
   }
   try {
-    return JSON.parse(raw.replace(/^﻿/, "")) as T;
+    return JSON.parse(raw.charCodeAt(0) === 0xfeff ? raw.slice(1) : raw) as T;
   } catch {
     try {
       await fs.rename(file, `${file}.corrupt`);

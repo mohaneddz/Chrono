@@ -55,7 +55,11 @@ export async function addClock(zone: string, label: string): Promise<void> {
 }
 
 export async function removeClock(id: string): Promise<void> {
-  await updateState<ClockState>(STATE, EMPTY, (state) => ({ version: 1, seeded: true, items: (state.items ?? []).filter((item) => item.id !== id) }));
+  await updateState<ClockState>(STATE, EMPTY, (state) => ({
+    version: 1,
+    seeded: true,
+    items: (state.items ?? []).filter((item) => item.id !== id),
+  }));
 }
 
 export async function moveClock(id: string, direction: -1 | 1): Promise<void> {

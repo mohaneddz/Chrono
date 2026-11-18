@@ -1,14 +1,19 @@
-import { formatDuration, formatNumber, parseWholeDuration, plainNumber, resolveUnit, UNIT_MS, unitLabel } from "./duration";
+import {
+  formatDuration,
+  formatNumber,
+  parseWholeDuration,
+  plainNumber,
+  resolveUnit,
+  UNIT_MS,
+  unitLabel,
+} from "./duration";
 import type { UnitKey } from "./duration";
 import type { QueryResult } from "./types";
 
 const CONNECTOR = /^(.+?)\s+(?:to|in|into|as|=|->|→)\s+(.+)$/i;
 const HOW_MANY = /^(?:how\s+many\s+)?([a-z]+)\s+(?:are\s+|is\s+)?(?:in|inside|within|per)\s+(.+)$/i;
 
-type Target =
-  | { kind: "unit"; unit: UnitKey }
-  | { kind: "clock" }
-  | { kind: "breakdown"; units: UnitKey[] };
+type Target = { kind: "unit"; unit: UnitKey } | { kind: "clock" } | { kind: "breakdown"; units: UnitKey[] };
 
 const ORDER: UnitKey[] = ["y", "mo", "w", "d", "h", "min", "s", "ms"];
 
