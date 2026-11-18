@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.rayext
+.DS_Store
+npm-debug.log*
+.vscode/
+.idea/
+coverage/
+*.log
+raycast-env.d.ts

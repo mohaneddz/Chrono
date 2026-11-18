@@ -1,0 +1,192 @@
+{
+  "$schema": "https://www.raycast.com/schemas/extension.json",
+  "name": "chrono",
+  "title": "Chrono",
+  "description": "All-in-one time utility: natural language timers, reminders, stopwatch, time zones, date math and conversions. Fully local.",
+  "icon": "icon.png",
+  "author": "mohaned",
+  "platforms": ["Windows"],
+  "categories": ["Productivity"],
+  "keywords": ["timer", "reminder", "stopwatch", "countdown", "time zone", "clock", "pomodoro", "date", "convert"],
+  "license": "MIT",
+  "commands": [
+    {
+      "name": "chrono",
+      "title": "Chrono",
+      "subtitle": "Time",
+      "description": "Type anything: timer 30 min, remind me in 2 hours, 5pm in Tokyo, 90 min to hours, 3 days from now.",
+      "mode": "view",
+      "keywords": ["timer", "remind", "convert", "time zone", "date"],
+      "arguments": [
+        {
+          "name": "query",
+          "placeholder": "timer 30 min, 5pm in Tokyo, 90 min to hours",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "manageTimers",
+      "title": "Active Timers",
+      "subtitle": "Chrono",
+      "description": "See, pause, resume, extend or cancel every running timer.",
+      "mode": "view",
+      "keywords": ["timers", "countdown", "pause"]
+    },
+    {
+      "name": "upcomingReminders",
+      "title": "Upcoming Reminders",
+      "subtitle": "Chrono",
+      "description": "See, snooze, edit or cancel your scheduled reminders.",
+      "mode": "view",
+      "keywords": ["reminders", "alerts", "schedule"]
+    },
+    {
+      "name": "stopwatch",
+      "title": "Stopwatch",
+      "subtitle": "Chrono",
+      "description": "Start stopwatches, record laps, pause and resume.",
+      "mode": "view",
+      "keywords": ["laps", "split"],
+      "arguments": [
+        {
+          "name": "label",
+          "placeholder": "Name (optional)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "worldClocks",
+      "title": "World Clocks",
+      "subtitle": "Chrono",
+      "description": "Live clocks for the cities you care about, with offsets from your local time.",
+      "mode": "view",
+      "keywords": ["time zone", "cities", "clock"]
+    },
+    {
+      "name": "countdowns",
+      "title": "Countdowns",
+      "subtitle": "Chrono",
+      "description": "Saved countdowns to dates and events, with an optional alert when they arrive.",
+      "mode": "view",
+      "keywords": ["days until", "event", "deadline"]
+    },
+    {
+      "name": "startTimer",
+      "title": "Start Timer",
+      "subtitle": "Chrono",
+      "description": "Start a timer instantly. Accepts 30 min, 1h30m, 90s, 1:30:00 and more.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "duration",
+          "placeholder": "30 min, 1h30m, 90s",
+          "type": "text",
+          "required": true
+        },
+        {
+          "name": "label",
+          "placeholder": "Label (optional)",
+          "type": "text",
+          "required": false
+        }
+      ]
+    },
+    {
+      "name": "remindMe",
+      "title": "Remind Me",
+      "subtitle": "Chrono",
+      "description": "Schedule a reminder in plain English: in 2 hours to call mom, tomorrow 9am standup.",
+      "mode": "no-view",
+      "arguments": [
+        {
+          "name": "reminder",
+          "placeholder": "in 2 hours to call mom",
+          "type": "text",
+          "required": true
+        }
+      ]
+    },
+    {
+      "name": "syncChrono",
+      "title": "Sync Chrono Alerts",
+      "subtitle": "Chrono",
+      "description": "Keeps scheduled alerts in step with your timers and reminders.",
+      "mode": "no-view",
+      "interval": "1m"
+    }
+  ],
+  "preferences": [
+    {
+      "name": "alertStyle",
+      "type": "dropdown",
+      "required": false,
+      "title": "Alert Style",
+      "description": "How Windows alerts you when a timer or reminder is due.",
+      "default": "persistent",
+      "data": [
+        { "title": "Stay on screen until dismissed", "value": "persistent" },
+        { "title": "Looping alarm sound until dismissed", "value": "alarm" },
+        { "title": "Standard notification", "value": "standard" },
+        { "title": "Silent", "value": "silent" }
+      ]
+    },
+    {
+      "name": "timeFormat",
+      "type": "dropdown",
+      "required": false,
+      "title": "Time Format",
+      "description": "Clock style used in results and clocks.",
+      "default": "system",
+      "data": [
+        { "title": "Match system", "value": "system" },
+        { "title": "12 hour", "value": "12" },
+        { "title": "24 hour", "value": "24" }
+      ]
+    },
+    {
+      "name": "homeZone",
+      "type": "textfield",
+      "required": false,
+      "title": "Home Time Zone",
+      "description": "Optional IANA zone such as Africa/Algiers. Leave empty to use your system zone."
+    },
+    {
+      "name": "closeOnStart",
+      "type": "checkbox",
+      "required": false,
+      "title": "Window",
+      "label": "Close Raycast after starting a timer or reminder",
+      "description": "Dismisses the Raycast window once something is scheduled.",
+      "default": true
+    }
+  ],
+  "dependencies": {
+    "@raycast/api": "^2.13.0",
+    "@raycast/utils": "^2.3.3",
+    "chrono-node": "^2.10.3"
+  },
+  "devDependencies": {
+    "@raycast/eslint-config": "^2.2.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "@types/node": "^22.19.0",
+    "@types/react": "^19.3.0",
+    "eslint": "^9.39.0",
+    "prettier": "^3.10.1",
+    "tsx": "^4.20.0",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.0"
+  },
+  "scripts": {
+    "build": "ray build -e dist",
+    "dev": "ray develop",
+    "lint": "ray lint",
+    "lintFix": "ray lint --fix",
+    "test": "vitest run",
+    "icons": "node scripts/makeIcons.mjs",
+    "bundle": "ray bundle"
+  }
+}
