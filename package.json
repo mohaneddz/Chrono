@@ -250,6 +250,7 @@
     "test": "vitest run",
     "icons": "node scripts/makeIcons.mjs",
     "checkScheduler": "tsx scripts/checkScheduler.ts",
-    "bundle": "ray bundle"
+    "bundle": "ray bundle",
+    "checkRepeat": "tsx scripts/checkRepeat.ts"
   }
 }

@@ -7,7 +7,15 @@ import { normalizeWhen } from "./phrases";
 import { describeRepeat, isRepeatError, leanHour, nextRun, parseRepeat } from "./repeat";
 import type { RepeatSpec } from "./repeat";
 import type { ParseContext, QueryResult } from "./types";
-import { calendarDayDiff, dayWord, formatDateLong, formatTime, localZone, wallClock, zonedToUtc } from "./zones";
+import {
+  calendarDayDiff,
+  formatDateLong,
+  formatDateShort,
+  formatTime,
+  localZone,
+  wallClock,
+  zonedToUtc,
+} from "./zones";
 
 export interface ParsedReminder {
   dueAt: number;
@@ -224,7 +232,8 @@ function reminderResult(parsed: ParsedReminder, ctx: ParseContext, score: number
   const wall = wallClock(parsed.repeat ? (ctx.systemZone ?? localZone()) : ctx.homeZone, parsed.dueAt);
   const today = wallClock(parsed.repeat ? (ctx.systemZone ?? localZone()) : ctx.homeZone, ctx.now);
   const dayDelta = calendarDayDiff(today, wall);
-  const when = `${dayDelta === 0 ? "Today" : dayWord(dayDelta)} ${formatTime(wall, ctx.hour12)}`;
+  const dayText = dayDelta === 0 ? "Today" : dayDelta === 1 ? "Tomorrow" : formatDateShort(wall);
+  const when = `${dayText} ${formatTime(wall, ctx.hour12)}`;
   const passed = parsed.dueAt <= ctx.now;
   const verb = parsed.alarm ? "Alarm" : "Remind";
   let subtitle: string;
@@ -338,7 +347,7 @@ export function parseReminderQuery(input: string, ctx: ParseContext): QueryResul
   }
 
   // "call mom tomorrow at 5pm", "dentist friday 3pm", "at 6 take out the trash"
-  if (!/\b(?:timer|stopwatch|countdown)\b/i.test(text)) {
+  if (!/\b(?:timer|stopwatch|countdown)\b/i.test(text) && hasStrongTime(text, ctx)) {
     const parsed = parseReminderBody(text, ctx);
     if (parsed && !parsed.error && !parsed.repeat && parsed.label && /[a-z]{3}/i.test(parsed.label)) {
       return [reminderResult(parsed, ctx, GUESSED_REMINDER_SCORE)];

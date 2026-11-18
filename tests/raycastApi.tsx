@@ -2,10 +2,7 @@ import path from "node:path";
 import { createRaycastMock } from "./raycastMock";
 
 // Vitest aliases "@raycast/api" to this file, because the real package only exists inside Raycast.
-const mock = createRaycastMock(
-  process.env.CHRONO_TEST_ROOT ?? "",
-  path.resolve(__dirname, "..", "assets"),
-);
+const mock = createRaycastMock(process.env.CHRONO_TEST_ROOT ?? "", path.resolve(__dirname, "..", "assets"));
 
 export const {
   List,

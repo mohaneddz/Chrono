@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { configureRoot, paths } from "../src/lib/root";
-import { ensureRuntimeFiles, spawnWaiter, windowsScheduler } from "../src/lib/scheduler";
+import { ensureRuntimeFiles, spawnWaiter, taskNameFor, windowsScheduler } from "../src/lib/scheduler";
 
 const delaySeconds = Number(process.argv[2] ?? 8);
 
@@ -61,7 +61,7 @@ async function main(): Promise<void> {
       .then(() => true)
       .catch(() => false);
     try {
-      execFileSync("schtasks.exe", ["/Query", "/TN", `\\Chrono\\Chrono_${id}`], { stdio: "ignore" });
+      execFileSync("schtasks.exe", ["/Query", "/TN", `\\Chrono\\${taskNameFor(id)}`], { stdio: "ignore" });
       taskLeft = true;
     } catch {
       taskLeft = false;
@@ -91,7 +91,7 @@ async function main(): Promise<void> {
   await windowsScheduler.schedule(orphan);
   const report = await windowsScheduler.sync([wanted], []);
   const listing = execFileSync("schtasks.exe", ["/Query", "/FO", "CSV", "/NH"], { encoding: "utf8" });
-  const syncOk = listing.includes(`Chrono_${wanted.id}`) && !listing.includes(`Chrono_${orphan.id}`);
+  const syncOk = listing.includes(taskNameFor(wanted.id)) && !listing.includes(taskNameFor(orphan.id));
   console.log(`sync added ${report.added}, removed ${report.removed}: ${syncOk ? "ok" : "FAILED"}`);
   await windowsScheduler.cancel(wanted.id);
   await windowsScheduler.cancel(orphan.id);

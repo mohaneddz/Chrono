@@ -78,7 +78,12 @@ export function createRaycastMock(supportPath: string, assetsPath: string) {
     updateCommandMetadata: vi.fn(async () => undefined),
     closeMainWindow: vi.fn(async () => undefined),
     useNavigation: () => ({ pop: vi.fn(), push: vi.fn() }),
-    getPreferenceValues: () => ({ alertStyle: "persistent", timeFormat: "12", homeZone: "Africa/Algiers", closeOnStart: true }),
+    getPreferenceValues: () => ({
+      alertStyle: "persistent",
+      timeFormat: "12",
+      homeZone: "Africa/Algiers",
+      closeOnStart: true,
+    }),
     environment: { supportPath, assetsPath, launchType: "userInitiated" },
   };
 }

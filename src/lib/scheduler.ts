@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { execFile, spawn } from "node:child_process";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -31,6 +32,15 @@ export interface Scheduler {
 }
 
 const TASK_FOLDER = "\\Chrono\\";
+
+/**
+ * Task names carry a short hash of the data folder, so two installs or test runs that share the
+ * \Chrono\ folder never clean up each other's tasks.
+ */
+export function taskNameFor(id: string, root: string = getRoot()): string {
+  const tag = createHash("sha1").update(root.toLowerCase()).digest("hex").slice(0, 6);
+  return `Chrono_${tag}_${id}`;
+}
 const systemRoot = process.env.SystemRoot ?? "C:\\Windows";
 const POWERSHELL = path.join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
 const SCHTASKS = path.join(systemRoot, "System32", "schtasks.exe");
@@ -140,7 +150,7 @@ function buildTriggerXml(dueMs: number, repeat?: RepeatSpec): string {
 }
 
 export function buildTaskXml(id: string, dueMs: number, fireScript: string, root: string, repeat?: RepeatSpec): string {
-  const args = `--headless powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${fireScript}" -Root "${root}" -Id ${id}`;
+  const args = `--headless powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${fireScript}" -Root "${root}" -Id ${id} -Task ${taskNameFor(id, root)}`;
   return `<?xml version="1.0" encoding="UTF-16"?>
 <Task version="1.4" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <RegistrationInfo><Description>Chrono alert. Safe to delete.</Description></RegistrationInfo>
@@ -274,7 +284,7 @@ async function registerOnce(job: AlertJob): Promise<void> {
   const xml = buildTaskXml(job.id, dueMs, path.join(paths.bin(), "fire.ps1"), getRoot(), job.repeat);
   await fs.writeFile(xmlPath, Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(xml, "utf16le")]));
   try {
-    await run(SCHTASKS, ["/Create", "/TN", `${TASK_FOLDER}Chrono_${job.id}`, "/XML", xmlPath, "/F"]);
+    await run(SCHTASKS, ["/Create", "/TN", `${TASK_FOLDER}${taskNameFor(job.id)}`, "/XML", xmlPath, "/F"]);
   } finally {
     await fs.rm(xmlPath, { force: true });
   }
@@ -305,12 +315,13 @@ async function registerOrFallBack(job: AlertJob): Promise<void> {
   }
 }
 
-/** Reads Chrono task ids out of `schtasks /Query /FO CSV /NH` output. */
-export function parseTaskIds(csv: string): Set<string> {
+/** Reads this data folder's alert ids out of `schtasks /Query /FO CSV /NH` output, ignoring other installs. */
+export function parseTaskIds(csv: string, root: string = getRoot()): Set<string> {
+  const prefix = taskNameFor("", root);
   const ids = new Set<string>();
   for (const line of csv.split(/\r?\n/)) {
-    const match = /^"\\Chrono\\Chrono_([A-Za-z0-9]+)"/.exec(line.trim());
-    if (match) ids.add(match[1]);
+    const match = /^"\\Chrono\\([^"]+)"/.exec(line.trim());
+    if (match && match[1].startsWith(prefix)) ids.add(match[1].slice(prefix.length));
   }
   return ids;
 }
@@ -320,7 +331,7 @@ async function listTaskIds(): Promise<Set<string>> {
 }
 
 async function deleteTask(id: string): Promise<void> {
-  await run(SCHTASKS, ["/Delete", "/TN", `${TASK_FOLDER}Chrono_${id}`, "/F"]).catch(() => undefined);
+  await run(SCHTASKS, ["/Delete", "/TN", `${TASK_FOLDER}${taskNameFor(id)}`, "/F"]).catch(() => undefined);
 }
 
 export const windowsScheduler: Scheduler = {

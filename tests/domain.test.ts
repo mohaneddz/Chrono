@@ -22,7 +22,16 @@ import { addCountdown, listCountdowns, removeCountdown } from "../src/lib/countd
 import { configureRoot, paths } from "../src/lib/root";
 import { setScheduler } from "../src/lib/scheduler";
 import type { AlertJob, Scheduler } from "../src/lib/scheduler";
-import { elapsedMs, lapExtremes, lapStopwatch, listStopwatches, pauseStopwatch, resetStopwatch, resumeStopwatch, startStopwatch } from "../src/lib/stopwatches";
+import {
+  elapsedMs,
+  lapExtremes,
+  lapStopwatch,
+  listStopwatches,
+  pauseStopwatch,
+  resetStopwatch,
+  resumeStopwatch,
+  startStopwatch,
+} from "../src/lib/stopwatches";
 import { readState, updateState, writeState } from "../src/lib/store";
 
 class FakeScheduler implements Scheduler {
@@ -137,7 +146,12 @@ describe("timers", () => {
 
     const quick = await startTimer({ durationMs: 1000 });
     vi.setSystemTime(Date.now() + 5000);
-    expect(isFinished((await listAlerts()).find((i) => i.id === quick.id)!, Date.now())).toBe(true);
+    expect(
+      isFinished(
+        (await listAlerts()).find((i) => i.id === quick.id)!,
+        Date.now(),
+      ),
+    ).toBe(true);
     const revived = await addTime(quick.id, 300_000);
     expect(revived?.endsAt).toBe(Date.now() + 300_000);
   });
@@ -184,11 +198,15 @@ describe("sync", () => {
     const ancient = await startTimer({ durationMs: 1000 });
     vi.setSystemTime(Date.now() + 10_000);
     // Age one finished timer past the retention window.
-    await updateState<{ version: 1; items: Array<{ id: string; endsAt?: number }> }>("alerts", { version: 1, items: [] }, (state) => {
-      const target = state.items.find((i) => i.id === ancient.id)!;
-      target.endsAt = Date.now() - 3 * 86_400_000;
-      return state;
-    });
+    await updateState<{ version: 1; items: Array<{ id: string; endsAt?: number }> }>(
+      "alerts",
+      { version: 1, items: [] },
+      (state) => {
+        const target = state.items.find((i) => i.id === ancient.id)!;
+        target.endsAt = Date.now() - 3 * 86_400_000;
+        return state;
+      },
+    );
     const report = await syncAlerts();
     expect(report.active).toBe(1);
     expect(fake.lastSync?.jobs.map((j) => j.id)).toEqual([upcoming.id]);

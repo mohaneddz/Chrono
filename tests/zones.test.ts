@@ -113,7 +113,9 @@ describe("zone queries", () => {
   it("reports differences", () => {
     const [result] = parseZoneQuery("London to Tokyo", ctx);
     expect(result.title).toBe("Tokyo is 9 h ahead of London");
-    expect(parseZoneQuery("time difference between nyc and tokyo", ctx)[0].title).toBe("Tokyo is 14 h ahead of New York");
+    expect(parseZoneQuery("time difference between nyc and tokyo", ctx)[0].title).toBe(
+      "Tokyo is 14 h ahead of New York",
+    );
   });
 
   it("returns nothing for unrelated text", () => {

@@ -90,6 +90,10 @@ describe("views render with real data", () => {
       ["1h30m + 45m", "2 hours 15 minutes"],
       ["stopwatch", "Start stopwatch"],
       ["time in dubai", "Dubai"],
+      ["every weekday at 8am stand up", "Weekdays at 8:00 AM"],
+      ["alarm 7am", "Alarm"],
+      ["in 2 hours remind me to call mom", "Call mom"],
+      ["call mom in 2 hours", "Call mom"],
     ];
     for (const [query, expected] of queries) {
       const renderer = await mount(<Command {...launchProps({ query })} />, 20);
@@ -165,6 +169,31 @@ describe("views render with real data", () => {
     expect(out).toContain("Gym");
     expect(out).toContain("| Lap | Split | Total |");
     expect(out).toContain("Record Lap");
+    renderer.unmount();
+  });
+
+  it("shows recurring reminders and alarms with their schedule", async () => {
+    const { parseReminderText } = await import("../src/lib/reminders");
+    const { makeContext } = await import("../src/lib/env");
+    const repeating = parseReminderText("every weekday at 8am stand up", makeContext()).parsed!;
+    await alerts.setReminder({ dueAt: repeating.dueAt, label: repeating.label, repeat: repeating.repeat });
+    const alarm = parseReminderText("alarm 7am gym", makeContext()).parsed!;
+    await alerts.setReminder({ dueAt: alarm.dueAt, label: alarm.label, alarm: true });
+
+    const { default: Command } = await import("../src/upcomingReminders");
+    const renderer = await mount(<Command />);
+    const out = html(renderer);
+    expect(out).toContain("Stand up");
+    expect(out).toContain("Weekdays at 8:00 AM");
+    expect(out).toContain("Gym");
+    expect(out).toContain("Repeat");
+    // A recurring reminder has no snooze, since it is not a single moment.
+    const repeatingItem = renderer.root.findAll((node) => node.props?.title === "Stand up")[0];
+    const titles = repeatingItem
+      .findAll((node) => typeof node.props?.title === "string")
+      .map((node) => node.props.title as string);
+    expect(titles.some((title) => title.includes("Snooze"))).toBe(false);
+    expect(titles).toContain("Cancel Reminder");
     renderer.unmount();
   });
 

@@ -20,7 +20,7 @@ stopwatch                         1h30m + 45m
 | --- | --- |
 | **Chrono** | One search box that understands timers, reminders, stopwatches, time zones, date math, countdowns and conversions. Empty box shows your running timers, upcoming reminders and examples. |
 | **Active Timers** | Every running, paused and finished timer. Pause, resume, add time, rename, restart, cancel. |
-| **Upcoming Reminders** | Scheduled reminders with snooze, reschedule, rename and cancel. |
+| **Upcoming Reminders** | One off, recurring and alarm reminders. Snooze, reschedule, rename and cancel. |
 | **Stopwatch** | Several stopwatches with laps, fastest and slowest lap highlighted, copy laps. |
 | **World Clocks** | Live clocks with offsets from your home zone. Type a city to add one. |
 | **Countdowns** | Saved countdowns to dates and events, with an optional alert when they arrive. |
@@ -31,8 +31,16 @@ stopwatch                         1h30m + 45m
 ### Things you can type
 
 - **Timers:** `timer 30 min`, `25m`, `1h30m`, `timer 90s`, `timer 5 min tea`, `set a timer for half an hour`, `timer 1:30:00`, `timer until 5pm`, `pomodoro`
-- **Reminders:** `remind me in 2 hours to call mom`, `remind me tomorrow at 9am to send the invoice`, `remind me friday to pay rent`, `remind me at 5 to leave`, `in 20 minutes check the oven`
-  - A bare day with no time defaults to 9:00. A bare hour like `at 5` means the next time that happens. With no time at all you get quick choices (in 15 minutes, in an hour, this evening, tomorrow morning).
+- **Reminders, any way you say it:** the "remind me" part can go anywhere, or be left out.
+  - Delay first: `in 2 hours remind me to call mom`, `in 2h call mom`, `in 30 seconds check the oven`, `in a couple of hours`, `in half an hour`
+  - Label first: `call mom in 2 hours`, `dentist friday 3pm`, `meeting tomorrow at 10`
+  - Other wording: `remember to`, `don't forget to`, `make sure I`, `tell me to`, `ping me`, `nudge me`, `alert me`, `notify me`, `set a reminder for 5pm`
+  - Clock times: `at 5pm`, `at 5` (next 5), `tomorrow at 9`, `at 17h30`, `at half past 5`, `at quarter to 5`, `at 20 past 3`, `at noon`
+  - Days and parts of the day: `tomorrow`, `tmrw`, `friday`, `next tuesday 8am`, `tomorrow morning`, `this evening`, `tonight`, `at lunch`, `the day after tomorrow`, `on the 25th`, `dec 25 at 9am`, `eod`, `end of week`, `this weekend`, `next week`
+  - Day-sized delays (`in 3 days`, `in 2 weeks`) land at 9:00. A bare day also defaults to 9:00. With no time at all you get quick choices (in 15 minutes, in an hour, this evening, tomorrow morning).
+- **Alarms:** `alarm 7am`, `alarm tomorrow 6:30`, `wake me up at 7`, `alarm in 20 minutes`. Alarms ring (looping sound, stays on screen) until dismissed, and a bare hour leans towards the morning.
+- **Recurring:** `every 2 hours drink water`, `every 30 minutes`, `every day at 9am take vitamins`, `every morning`, `every other day at 7pm`, `every weekday at 8am stand up`, `every monday and friday 9am gym`, `tuesdays at 7pm`, `every 2 weeks on monday`, `monthly on the 15th pay rent`, `on the last day of every month`, `every dec 25 call grandma`, `alarm every weekday at 7`
+  - Recurring reminders are real repeating Task Scheduler tasks, so they keep firing with Raycast closed. The shortest repeat is one minute. Calendar based repeats use your Windows time zone.
 - **Time zones:** `5pm in Tokyo`, `5pm London to Tokyo`, `9am PST to Cairo`, `tomorrow 17:30 Tokyo to London`, `time in Dubai`, `Tokyo`, `London to Tokyo` (difference), `UTC+5:30`
 - **Conversions:** `90 min to hours`, `2.5 hours in minutes`, `5000 s to hms`, `200 minutes to hours and minutes`, `how many minutes in 3 hours`
 - **Dates:** `3 days from now`, `2 weeks ago`, `in 3 weeks`, `march 3 2027 + 2 months`, `days until dec 25`, `days since 2026-11-01`, `days between 2026-01-01 and 2026-03-01`, `what day is 2027-01-01`, `week number`, `is 2028 a leap year`, `unix 1700000000`
@@ -81,6 +89,7 @@ npm test               # parser, zones, scheduler bridge and storage (vitest)
 npm run lint           # Raycast lint (ESLint + Prettier)
 npm run build          # production build check
 npm run checkScheduler # real Task Scheduler smoke test, shows a toast
+npm run checkRepeat    # real repeating alerts, about 75 seconds, shows two toasts
 npm run icons          # regenerate icon.png and toast.png from scripts/makeIcons.mjs
 ```
 

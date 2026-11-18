@@ -189,7 +189,11 @@ describe("recurring reminders", () => {
   it("reads weekly schedules", () => {
     expect(spec("every monday at 10 standup")).toMatchObject({ type: "weekly", days: [1], hour: 10 });
     expect(spec("every mon and fri 9am gym")).toMatchObject({ type: "weekly", days: [1, 5], hour: 9 });
-    expect(spec("every monday, wednesday and friday at 6pm run")).toMatchObject({ type: "weekly", days: [1, 3, 5], hour: 18 });
+    expect(spec("every monday, wednesday and friday at 6pm run")).toMatchObject({
+      type: "weekly",
+      days: [1, 3, 5],
+      hour: 18,
+    });
     expect(spec("tuesdays at 7pm trivia")).toMatchObject({ type: "weekly", days: [2], hour: 19 });
     expect(spec("every weekday at 8am stand up")).toMatchObject({ type: "weekly", days: [1, 2, 3, 4, 5], hour: 8 });
     expect(spec("weekends at 10 sleep in")).toMatchObject({ type: "weekly", days: [0, 6], hour: 10 });

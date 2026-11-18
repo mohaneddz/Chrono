@@ -1,8 +1,8 @@
 import { findClock } from "./clock";
 import { cleanLabel } from "./labels";
-import { findDuration, formatDuration, formatRelative, parseWholeDuration, UNIT_MS } from "./duration";
+import { findDuration, formatDuration, parseWholeDuration, UNIT_MS } from "./duration";
 import type { ParseContext, QueryResult } from "./types";
-import { calendarDayDiff, dayWord, formatDateLong, formatTime, wallClock, zonedToUtc } from "./zones";
+import { calendarDayDiff, dayWord, formatTime, wallClock, zonedToUtc } from "./zones";
 
 export const MAX_TIMER_MS = 366 * 86_400_000;
 

@@ -1,6 +1,7 @@
 param(
   [Parameter(Mandatory = $true)][string]$Root,
-  [Parameter(Mandatory = $true)][string]$Id
+  [Parameter(Mandatory = $true)][string]$Id,
+  [string]$Task
 )
 
 # Runs from Windows Task Scheduler when a Chrono timer or reminder is due.
@@ -21,7 +22,8 @@ function Write-Log([string]$message) {
 
 function Remove-OwnTask {
   try {
-    & schtasks.exe /Delete /TN ('\Chrono\Chrono_' + $Id) /F 2>&1 | Out-Null
+    $name = if ($Task) { $Task } else { 'Chrono_' + $Id }
+    & schtasks.exe /Delete /TN ('\Chrono\' + $name) /F 2>&1 | Out-Null
   } catch { }
 }
 
