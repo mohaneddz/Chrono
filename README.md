@@ -1,3 +1,5 @@
+![Chrono](screenshots/cover.avif)
+
 <p align="center"><img src="assets/icon.png" width="128" alt="Chrono icon" /></p>
 
 # Chrono
