@@ -306,12 +306,28 @@ async function logProblem(message: string): Promise<void> {
     .catch(() => undefined);
 }
 
+function waiterMarker(id: string): string {
+  return path.join(paths.bin(), `${id}.waiter`);
+}
+
+/**
+ * Every sync runs in a fresh process, so a marker file is how a later run knows a waiter for this due
+ * time is already sleeping. Without it a task Task Scheduler keeps refusing would spawn one per run.
+ */
+async function waiterAlreadyRunning(job: AlertJob): Promise<boolean> {
+  const recorded = await fs.readFile(waiterMarker(job.id), "utf8").catch(() => "");
+  return Number(recorded) === job.dueMs && job.dueMs > Date.now();
+}
+
 async function registerOrFallBack(job: AlertJob): Promise<void> {
   try {
     await register(job);
+    await fs.rm(waiterMarker(job.id), { force: true });
   } catch (error) {
     await logProblem(`schtasks failed for ${job.id}: ${String(error)}`);
+    if (await waiterAlreadyRunning(job)) return;
     spawnWaiter(job);
+    await fs.writeFile(waiterMarker(job.id), String(job.dueMs), "utf8").catch(() => undefined);
   }
 }
 
@@ -343,6 +359,7 @@ export const windowsScheduler: Scheduler = {
 
   async cancel(id) {
     await fs.rm(paths.job(id), { force: true });
+    await fs.rm(waiterMarker(id), { force: true });
     await deleteTask(id);
   },
 
@@ -353,13 +370,15 @@ export const windowsScheduler: Scheduler = {
     const wanted = new Set(jobs.map((job) => job.id));
     const keep = new Set(keepIds);
     const files = await fs.readdir(paths.jobs()).catch(() => [] as string[]);
-    await Promise.all(
-      files
-        .filter((file) => file.endsWith(".json"))
-        .map((file) => file.slice(0, -5))
-        .filter((id) => !wanted.has(id) && !keep.has(id))
-        .map((id) => fs.rm(paths.job(id), { force: true })),
-    );
+    const stale = files
+      .filter((file) => file.endsWith(".json"))
+      .map((file) => file.slice(0, -5))
+      .filter((id) => !wanted.has(id) && !keep.has(id));
+    await Promise.all(stale.flatMap((id) => [fs.rm(paths.job(id), { force: true }), fs.rm(waiterMarker(id), { force: true })]));
+
+    // Listing every task on the machine is the costly part. With nothing scheduled and no job file
+    // just removed, there is nothing in Task Scheduler that could be ours.
+    if (jobs.length === 0 && stale.length === 0) return { added: 0, removed: 0, fixed: 0 };
 
     const existing = await listTaskIds();
     const missing = jobs.filter((job) => !existing.has(job.id));
