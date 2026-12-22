@@ -155,7 +155,7 @@
       "subtitle": "Chrono",
       "description": "Keeps scheduled alerts in step with your timers and reminders.",
       "mode": "no-view",
-      "interval": "1m"
+      "interval": "5m"
     }
   ],
   "preferences": [
