@@ -16,6 +16,13 @@ stopwatch                         1h30m + 45m
 
 > Private extension, built for personal use. It is not published to the Raycast Store.
 
+## Screenshots
+
+| | | |
+| --- | --- | --- |
+| ![Everything at a glance](screenshots/overview.webp)<br>**Everything at a glance**<br>Running timers and upcoming reminders the moment you open it. | ![Plain English input](screenshots/query.webp)<br>**Plain English input**<br>Type `tomorrow at 9 call the dentist` and press Enter. | ![Active Timers](screenshots/timers.webp)<br>**Active Timers**<br>Pause, resume, extend, rename or restart. |
+| ![Stopwatch](screenshots/stopwatch.webp)<br>**Stopwatch**<br>Laps with the fastest and slowest marked. | ![World Clocks](screenshots/worldClocks.webp)<br>**World Clocks**<br>Live clocks with offsets from home. | ![Countdowns](screenshots/countdowns.webp)<br>**Countdowns**<br>Days left until the dates you care about. |
+
 ## What it does
 
 | Command | What you get |
@@ -28,7 +35,7 @@ stopwatch                         1h30m + 45m
 | **Countdowns** | Saved countdowns to dates and events, with an optional alert when they arrive. |
 | **Start Timer** | Instant no-view command: argument `30 min`, optional label. |
 | **Remind Me** | Instant no-view command: argument `in 2 hours to call mom`. |
-| **Sync Chrono Alerts** | Background safety net that runs every minute (see below). |
+| **Sync Chrono Alerts** | Background safety net that runs every 5 minutes (see below). |
 
 ### Things you can type
 
@@ -62,7 +69,7 @@ Raycast extensions only run while a command is open (or on a background refresh)
 
 Toasts are branded **Chrono** with the app icon, stay on screen until dismissed by default, and include Snooze and Dismiss.
 
-The **Sync Chrono Alerts** background command (every minute) and the **Chrono** command on open reconcile saved timers with Task Scheduler: they re-create any missing task, remove orphans and prune finished items after a day.
+The **Sync Chrono Alerts** background command (every 5 minutes) and the **Chrono** command on open reconcile saved timers with Task Scheduler: they re-create any missing task, remove orphans and prune finished items after a day.
 
 State lives in `%LOCALAPPDATA%\Raycast\extensions\chrono\` (`state\*.json`, `jobs\`, `logs\fire.log`). Writes are atomic and guarded by a cross-process lock.
 
