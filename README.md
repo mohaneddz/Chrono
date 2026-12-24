@@ -16,6 +16,13 @@ stopwatch                         1h30m + 45m
 
 > Private extension, built for personal use. It is not published to the Raycast Store.
 
+## Screenshots
+
+| | | |
+| --- | --- | --- |
+| ![Everything at a glance](screenshots/overview.webp)<br>**Everything at a glance**<br>Running timers and upcoming reminders the moment you open it. | ![Plain English input](screenshots/query.webp)<br>**Plain English input**<br>Type `tomorrow at 9 call the dentist` and press Enter. | ![Active Timers](screenshots/timers.webp)<br>**Active Timers**<br>Pause, resume, extend, rename or restart. |
+| ![Stopwatch](screenshots/stopwatch.webp)<br>**Stopwatch**<br>Laps with the fastest and slowest marked. | ![World Clocks](screenshots/worldClocks.webp)<br>**World Clocks**<br>Live clocks with offsets from home. | ![Countdowns](screenshots/countdowns.webp)<br>**Countdowns**<br>Days left until the dates you care about. |
+
 ## What it does
 
 | Command | What you get |
